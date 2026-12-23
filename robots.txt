@@ -1,5 +1,3 @@
-# Request every crawler that follows the Robots Exclusion Protocol not to crawl this site.
-# This is advisory only. It cannot prevent scraping, direct downloads, or training use.
-
+# Request every compliant crawler not to crawl this site.
 User-agent: *
 Disallow: /

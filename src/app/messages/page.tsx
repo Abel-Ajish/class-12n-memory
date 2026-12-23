@@ -1,0 +1,4 @@
+import {createClient} from "@/lib/supabase/server";
+import {Header,EmptyState} from "../shared";
+export const dynamic="force-dynamic";
+export default async function MessagesPage(){const supabase=await createClient();const {data}=await supabase.from("messages").select("id,author_name,body,created_at").eq("published",true).order("sort_order").order("created_at",{ascending:true});return <main><Header/><section className="collection"><span className="eyebrow">WORDS WORTH KEEPING</span><h2 className="page-heading">A note to <em>remember.</em></h2>{data?.length?<div className="public-messages">{data.map(m=><article key={m.id}><p>“{m.body}”</p><span>— {m.author_name}</span></article>)}</div>:<EmptyState title="Words worth keeping." body="Messages to the class will appear here after the administrator reviews and publishes them."/>}</section></main>;}

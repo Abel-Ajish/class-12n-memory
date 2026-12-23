@@ -1,0 +1,10 @@
+drop policy if exists "public read published students with signature" on public.students;
+drop policy if exists "public read published albums" on public.albums;
+drop policy if exists "public read published photos" on public.photos;
+drop policy if exists "public read published signatures" on public.signatures;
+drop policy if exists "public read published messages" on public.messages;
+create policy "public read published students with signature" on public.students for select to anon using (exists(select 1 from public.signatures s where s.student_id=students.id and s.published));
+create policy "public read published albums" on public.albums for select to anon using (published);
+create policy "public read published photos" on public.photos for select to anon using (published and (album_id is null or exists(select 1 from public.albums a where a.id=photos.album_id and a.published)));
+create policy "public read published signatures" on public.signatures for select to anon using (published);
+create policy "public read published messages" on public.messages for select to anon using (published);

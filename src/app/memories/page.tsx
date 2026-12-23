@@ -1,0 +1,6 @@
+import Image from "next/image";
+import {createClient} from "@/lib/supabase/server";
+import {Header,EmptyState} from "../shared";
+export const dynamic="force-dynamic";
+export default async function MemoriesPage(){const supabase=await createClient();const {data:albums}=await supabase.from("albums").select("id,title,description").eq("published",true).order("created_at",{ascending:true});return <main><Header/><section className="collection"><span className="eyebrow">THE DAYS WE KEEP</span><h2 className="page-heading">Our <em>memories.</em></h2>{albums?.length?<div className="album-list">{await Promise.all(albums.map(async a=>{const {data:photos}=await supabase.from("photos").select("id,title,thumbnail_path,image_path,alt_text").eq("album_id",a.id).eq("published",true).order("sort_order");return <section className="album-block" key={a.id}><h3>{a.title}</h3><p>{a.description}</p><div className="photo-grid">{photos?.map(ph=><figure key={ph.id}><Image src={"/api/media/"+ph.thumbnail_path} alt={ph.alt_text||ph.title||"Class memory"} width={600} height={450} unoptimized loading="lazy"/><figcaption>{ph.title}</figcaption></figure>)}</div></section>}))}</div>:<EmptyState title="The days we keep." body="Class photographs and albums will appear here after they are uploaded and published by the administrator."/>}</section></main>;}
+
