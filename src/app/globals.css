@@ -102,3 +102,7 @@ html[data-theme="dark"] .login-form label,html[data-theme="dark"] .admin-form la
 /* Reading progress */
 body::after{content:"";position:fixed;left:0;top:0;height:2px;width:100%;z-index:70;background:var(--accent);transform:scaleX(var(--scroll-progress));transform-origin:left center;pointer-events:none;opacity:.9}
 @supports ((animation-timeline: view()) and (animation-range: entry 0% cover 28%)){.feature-card,.public-messages article,.signature-card,.photo-grid figure{animation:card-enter linear both;animation-timeline:view();animation-range:entry 0% cover 28%}}
+
+/* Hero copy remains light because the hero is intentionally dark in both themes. */
+.hero{color:#f1eee6}
+.hero h1{color:#f1eee6}
