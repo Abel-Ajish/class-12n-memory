@@ -106,3 +106,15 @@ body::after{content:"";position:fixed;left:0;top:0;height:2px;width:100%;z-index
 /* Hero copy remains light because the hero is intentionally dark in both themes. */
 .hero{color:#f1eee6}
 .hero h1{color:#f1eee6}
+
+/* Give the depth layers enough presence to read as atmosphere, not a flat tint. */
+.parallax-world{background:radial-gradient(ellipse at 14% 18%,rgba(228,91,63,.055),transparent 40%),radial-gradient(ellipse at 88% 76%,rgba(164,183,104,.05),transparent 42%)}
+.parallax-orb{opacity:.62;filter:blur(2px)}
+.parallax-orb-one{background:radial-gradient(circle at 35% 35%,rgba(228,91,63,.31),rgba(228,91,63,0) 70%)}
+.parallax-orb-two{background:radial-gradient(circle at 50% 50%,rgba(164,183,104,.25),rgba(164,183,104,0) 72%)}
+.parallax-orb-three{background:radial-gradient(circle,rgba(228,91,63,.19),transparent 72%)}
+html[data-theme="dark"] .parallax-world{background:radial-gradient(ellipse at 14% 18%,rgba(228,91,63,.09),transparent 40%),radial-gradient(ellipse at 88% 76%,rgba(164,183,104,.08),transparent 42%)}
+html[data-theme="dark"] .parallax-orb{opacity:.9;filter:blur(0)}
+html[data-theme="dark"] .parallax-orb-one{background:radial-gradient(circle at 35% 35%,rgba(228,91,63,.38),rgba(228,91,63,0) 70%)}
+html[data-theme="dark"] .parallax-orb-two{background:radial-gradient(circle at 50% 50%,rgba(164,183,104,.31),rgba(164,183,104,0) 72%)}
+html[data-theme="dark"] .parallax-orb-three{background:radial-gradient(circle,rgba(228,91,63,.25),transparent 72%)}
