@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 const ADMIN_EMAIL = "admin@example.com";
+const SITE_URL = "https://class-12n-memory.vercel.app";
 
 export default function LoginForm() {
   const [email, setEmail] = useState(ADMIN_EMAIL);
@@ -18,7 +19,7 @@ export default function LoginForm() {
     try {
       await action();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The sign-in request failed. Please try again.");
+      setMessage(error instanceof Error ? error.message : "The request failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -34,8 +35,7 @@ export default function LoginForm() {
 
   async function signInPasskey() {
     await withBusy(async () => {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPasskey();
+      const { error } = await createClient().auth.signInWithPasskey();
       if (error) setMessage(`Passkey sign-in failed: ${error.message}`);
       else window.location.assign("/admin");
     });
@@ -45,11 +45,7 @@ export default function LoginForm() {
     event.preventDefault();
     if (!checkAdminEmail()) return;
     await withBusy(async () => {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: ADMIN_EMAIL,
-        password,
-      });
+      const { error } = await createClient().auth.signInWithPassword({ email: ADMIN_EMAIL, password });
       if (error) setMessage(`Password sign-in failed: ${error.message}`);
       else window.location.assign("/admin");
     });
@@ -58,15 +54,11 @@ export default function LoginForm() {
   async function sendRecoveryLink() {
     if (!checkAdminEmail()) return;
     await withBusy(async () => {
-      const supabase = createClient();
-      const emailRedirectTo = new URL("/auth/confirm", window.location.origin).toString();
-      const { error } = await supabase.auth.signInWithOtp({
-        email: ADMIN_EMAIL,
-        options: { emailRedirectTo, shouldCreateUser: false },
-      });
+      const redirectTo = `${SITE_URL}/auth/confirm?next=/reset-password`;
+      const { error } = await createClient().auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo });
       setMessage(error
-        ? `Unable to send the recovery link: ${error.message}`
-        : "If email delivery is configured, a secure recovery link will arrive in your inbox.");
+        ? `Unable to send the password reset email: ${error.message}`
+        : "Password reset email requested. Check your inbox, then follow its link to choose a new password.");
     });
   }
 
@@ -78,33 +70,18 @@ export default function LoginForm() {
       <p className="eyebrow">OR USE YOUR ADMIN PASSWORD</p>
       <form onSubmit={signInPassword}>
         <label htmlFor="email">Administrator email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-          autoComplete="username"
-          disabled={busy}
-        />
+        <input id="email" name="email" type="email" value={email}
+          onChange={(event) => setEmail(event.target.value)} required autoComplete="username" disabled={busy} />
         <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="current-password"
-          required
-          disabled={busy}
-        />
+        <input id="password" name="password" type="password" value={password}
+          onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"
+          required disabled={busy} />
         <button type="submit" disabled={busy || !password}>
           {busy ? "Signing in…" : "Sign in with password"}
         </button>
       </form>
       <button className="quiet-button" type="button" onClick={sendRecoveryLink} disabled={busy}>
-        Email me a recovery link
+        Email me a password reset link
       </button>
       {message && <p role="status" aria-live="polite">{message}</p>}
     </div>
