@@ -5,6 +5,7 @@ import {createClient} from "@/lib/supabase/server";
 import {addMessage,publishMessage,signOut,addAlbum,publishAlbum,publishPhoto,addStudent,publishSignature} from "./actions";
 import PhotoUploader from "./photo-uploader";
 import SignatureUploader from "./signature-uploader";
+import PasskeyManager from "./passkey-manager";
 export default async function AdminPage({searchParams}:{searchParams:Promise<{saved?:string,error?:string}>}){
  const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();if(!user)redirect("/login");
  if(user.email?.toLowerCase()!=="admin@example.com"){await supabase.auth.signOut();redirect("/login");}
@@ -19,6 +20,7 @@ export default async function AdminPage({searchParams}:{searchParams:Promise<{sa
  ]);
  const state=await searchParams;
  return <main><Header/><section className="admin-shell admin-dashboard"><div className="admin-title"><div><span className="eyebrow">PRIVATE DASHBOARD</span><h1>Control <em>room.</em></h1><p>Signed in as {user.email}</p></div><form action={signOut}><button className="quiet-button">Sign out</button></form></div>
+ <PasskeyManager/>
  {state.saved&&<p className="notice">Saved successfully.</p>}{state.error&&<p className="notice error">Could not save. Check the fields and try again.</p>}
  <div className="admin-grid">
  <section className="admin-panel"><span className="eyebrow">01 · CLASS ROSTER</span><h2>Add a student</h2><form action={addStudent} className="admin-form"><label>Student name<input name="display_name" maxLength={80} required/></label><label>Position (1–39)<input name="sort_order" type="number" min="1" max="39" required/></label><button>Add to roster</button></form><p>{students?.length??0} of 39 students added.</p></section>
