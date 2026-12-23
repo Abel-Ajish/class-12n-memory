@@ -22,6 +22,8 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
       frame = requestAnimationFrame(() => {
         document.documentElement.style.setProperty("--pointer-x", x.toFixed(3));
         document.documentElement.style.setProperty("--pointer-y", y.toFixed(3));
+        document.documentElement.style.setProperty("--pointer-shift-x", ((x - 0.5) * 34).toFixed(1) + "px");
+        document.documentElement.style.setProperty("--pointer-shift-y", ((y - 0.5) * 26).toFixed(1) + "px");
       });
     };
     const onPointer = (event: PointerEvent) => {
@@ -31,6 +33,7 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
     const onScroll = () => {
       if (reduce) return;
       document.documentElement.style.setProperty("--scroll-y", String(window.scrollY));
+      document.documentElement.style.setProperty("--scroll-shift", (window.scrollY * 0.13).toFixed(1) + "px");
     };
     window.addEventListener("pointermove", onPointer, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -55,6 +58,8 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
       const y = Math.max(0, Math.min(1, 0.5 + (event.beta - 35) / 120));
       document.documentElement.style.setProperty("--pointer-x", x.toFixed(3));
       document.documentElement.style.setProperty("--pointer-y", y.toFixed(3));
+      document.documentElement.style.setProperty("--pointer-shift-x", ((x - 0.5) * 34).toFixed(1) + "px");
+      document.documentElement.style.setProperty("--pointer-shift-y", ((y - 0.5) * 26).toFixed(1) + "px");
     };
     window.addEventListener("deviceorientation", onOrientation, true);
     return () => window.removeEventListener("deviceorientation", onOrientation, true);
