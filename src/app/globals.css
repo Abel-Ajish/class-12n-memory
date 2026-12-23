@@ -22,8 +22,8 @@ body{position:relative;isolation:isolate;transition:background-color .45s ease,c
 body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at calc(var(--pointer-x)*100%) calc(var(--pointer-y)*100%),var(--ambient),transparent 34%),radial-gradient(ellipse at calc(100% - var(--pointer-x)*55%) calc(100% - var(--pointer-y)*45%),rgba(215,230,107,.075),transparent 38%);opacity:.95;transition:opacity .5s ease}
 .hero{background-color:#171a18;background-image:radial-gradient(ellipse at calc(var(--pointer-x)*100%) calc(var(--pointer-y)*100%),rgba(228,91,63,.2),transparent 36%),radial-gradient(ellipse at calc(100% - var(--pointer-x)*45%) calc(100% - var(--pointer-y)*35%),rgba(215,230,107,.12),transparent 40%);background-size:100% 100%;transition:background-color .5s ease}
 .hero:before{transform:translate3d(var(--pointer-shift-x, 0px),calc(var(--pointer-shift-y, 0px) + var(--scroll-shift, 0px)),0);transition:transform .18s ease-out}
-.hero:after{transform:translate3d(calc(var(--pointer-shift-x, 0px)*-.65),calc(-50% + var(--scroll-shift, 0px)*.62),0);transition:transform .2s ease-out}
-.hero-stamp{transition:transform .35s ease,background .35s ease;transform:translate3d(calc(var(--pointer-shift-x, 0px)*-.35),calc(var(--pointer-shift-y, 0px)*-.35),0) rotate(7deg)}
+.hero:after{transform:translate3d(var(--pointer-shift-x, 0px),calc(-50% + var(--scroll-shift, 0px)*.62),0);transition:transform .2s ease-out}
+.hero-stamp{transition:transform .35s ease,background .35s ease;transform:translate3d(var(--pointer-shift-x, 0px),var(--pointer-shift-y, 0px),0) rotate(7deg)}
 .feature-card,.admin-panel,.public-messages article,.signature-card,.photo-grid figure,.nav,footer,.collection{transition:background-color .4s ease,border-color .4s ease,color .4s ease}
 .feature-card:hover{transform:translateY(-7px) scale(1.008)}
 html[data-theme="dark"] .nav{background:rgba(17,21,18,.88);backdrop-filter:blur(18px);border-color:var(--line)}
@@ -39,5 +39,5 @@ html[data-theme="dark"] .hero{background-color:#0b0e0c}
 .display-control span:first-child{font-size:15px}.display-control:hover{transform:translateY(-3px);border-color:var(--accent)}.display-control:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 html[data-theme="dark"] .display-control{background:rgba(28,34,29,.9);border-color:#596457;color:#f0eee7}
 .display-control.is-active{background:var(--lime);color:#171a18;border-color:var(--lime)}
-@media(max-width:760px){.immersive-controls{right:12px;bottom:12px;gap:6px}.display-control{height:40px;padding:0 12px;font-size:8px}.hero:before{transform:translate3d(calc(var(--pointer-shift-x, 0px)*.6),calc(var(--pointer-shift-y, 0px)*.7 + var(--scroll-shift, 0px)*.77),0)}}
+@media(max-width:760px){.immersive-controls{right:12px;bottom:12px;gap:6px}.display-control{height:40px;padding:0 12px;font-size:8px}.hero:before{transform:translate3d(var(--pointer-shift-x, 0px),calc(var(--pointer-shift-y, 0px) + var(--scroll-shift, 0px)),0)}}
 @media(prefers-reduced-motion:reduce){body::before{display:none}.hero:before,.hero:after,.hero-stamp{transform:none!important}.display-control{transition:none}}
