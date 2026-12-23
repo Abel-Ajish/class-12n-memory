@@ -18,7 +18,7 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
       : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     setTheme(initial);
     document.documentElement.dataset.theme = initial;
-    setMotionAvailable("DeviceOrientationEvent" in window);
+    setMotionAvailable(window.matchMedia("(pointer: coarse)").matches && "DeviceOrientationEvent" in window);
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointer = window.matchMedia("(pointer: fine)").matches;
