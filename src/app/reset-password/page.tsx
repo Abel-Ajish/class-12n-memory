@@ -1,0 +1,48 @@
+"use client";
+
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+export default function ResetPasswordPage() {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    if (password.length < 8) {
+      setMessage("Use at least 8 characters.");
+      return;
+    }
+    if (password !== confirm) {
+      setMessage("The passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await createClient().auth.updateUser({ password });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else window.location.assign("/admin");
+  }
+
+  return (
+    <main>
+      <nav className="nav"><a className="brand" href="/">12<span>—</span>N</a><span className="eyebrow">ACCOUNT RECOVERY</span></nav>
+      <section className="admin-shell">
+        <span className="eyebrow">SECURE ADMINISTRATOR ACCESS</span>
+        <h1>Choose a <em>password.</em></h1>
+        <p>Enter a new password for the administrator account. Use at least 8 characters.</p>
+        <form className="login-form" onSubmit={submit}>
+          <label htmlFor="new-password">New password</label>
+          <input id="new-password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" required disabled={busy} />
+          <label htmlFor="confirm-password">Confirm new password</label>
+          <input id="confirm-password" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required disabled={busy} />
+          <button type="submit" disabled={busy || !password || !confirm}>{busy ? "Saving…" : "Set new password"}</button>
+          {message && <p role="status" aria-live="polite">{message}</p>}
+        </form>
+      </section>
+    </main>
+  );
+}
