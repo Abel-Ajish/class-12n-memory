@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import ImmersiveShell from "@/components/immersive-shell";
 
 export const metadata: Metadata = {
   title: "12-N · Our Memories",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en"><body><ImmersiveShell>{children}</ImmersiveShell></body></html>;
 }
