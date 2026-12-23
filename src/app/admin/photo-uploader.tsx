@@ -17,5 +17,5 @@ export default function PhotoUploader({albums}:{albums:{id:string;title:string}[
   }catch(err){setMessage(err instanceof Error?err.message:"Upload failed.");}
   finally{setBusy(false);}
  }
- return <form className="admin-form" onSubmit={submit}><label>Photo title<input name="title" maxLength={120} placeholder="Optional caption"/></label><label>Album<select name="albumId"><option value="">No album</option>{albums.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></label><label>Photo file<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required/></label><button disabled={busy}>{busy?"Optimising and uploading…":"Upload photo as draft"}</button>{message&&<p role="status">{message}</p>}</form>;
+ return <form className="admin-form" onSubmit={submit}><label>Photo title<input name="title" maxLength={120} placeholder="Optional caption"/></label><label>Album<select name="albumId"><option value="">No album</option>{albums.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></label><label>Photo file<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required/></label><button disabled={busy}>{busy?"Optimising and uploadingâ€¦":"Upload photo as draft"}</button>{message&&<p role="status">{message}</p>}</form>;
 }

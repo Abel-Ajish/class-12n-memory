@@ -1,6 +1,6 @@
 # Class 12-N Memory
 
-A read-only public memory site for Class 12-N (2026–2027), with a private single-administrator dashboard.
+A read-only public memory site for Class 12-N (2026â€“2027), with a private single-administrator dashboard.
 
 ## Architecture
 - Next.js App Router on Vercel.
