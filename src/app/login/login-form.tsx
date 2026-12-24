@@ -45,11 +45,20 @@ export default function LoginForm() {
   }
 
   async function signInPasskey() {
+    if (!captchaToken) {
+      setMessage("Complete the security check before signing in with a passkey.");
+      return;
+    }
+
     await withBusy(async () => {
+      // Supabase's passkey API does not currently accept a Turnstile token.
+      // Require a completed challenge in this UI before starting WebAuthn.
       const { error } = await createClient().auth.signInWithPasskey();
       if (error) throw new Error(`Passkey sign-in failed: ${error.message}`);
       await openDashboard();
     });
+    setCaptchaToken("");
+    setCaptchaKey((key) => key + 1);
   }
 
   async function signInPassword(event: React.FormEvent<HTMLFormElement>) {
