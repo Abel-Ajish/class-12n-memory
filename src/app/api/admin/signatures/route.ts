@@ -207,8 +207,6 @@ export async function POST(request: NextRequest) {
   }
 
   const path = "signatures/" + studentId + "-" + randomUUID() + ".svg";
-  let sha: string | undefined;
-
   try {
     const saved = await fetch("https://api.github.com/repos/Abel-Ajish/class-12n-memory-photos/contents/" + path, {
       method: "PUT",
@@ -229,9 +227,6 @@ export async function POST(request: NextRequest) {
     if (!saved.ok) {
       return NextResponse.json({ error: "Could not save SVG to private media storage." }, { status: 502 });
     }
-
-    const savedData = await saved.json() as { content?: { sha?: string } };
-    sha = savedData.content?.sha;
 
     const { error: upsertError } = await supabase.from("signatures").upsert(
       { student_id: studentId, svg_path: path, published: false },
