@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    path: "/auth/confirm",
+    path: "/",
     maxAge: RESET_INTENT_TTL_SECONDS,
   });
   return response;

@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    path: "/auth/confirm",
+    path: "/",
     maxAge: 0,
   });
   response.headers.set("Cache-Control", "no-store");
