@@ -116,7 +116,13 @@ export default async function AdminPage({
             This album still contains photos. Delete those photos first, then delete the empty album. This prevents unpublished photos from becoming publicly accessible.
           </p>
         ) : null}
-        {state.error && state.error !== "album-has-photos" ? (
+        {state.error === "student-has-signature" ? (
+          <p className="notice" role="alert">Delete this student signature first, then remove the student from the roster.</p>
+        ) : null}
+        {state.error === "cleanup" ? (
+          <p className="notice" role="alert">The cleanup queue is unavailable. No content was deleted. Apply the new Supabase migration before trying again.</p>
+        ) : null}
+        {state.error && state.error !== "album-has-photos" && state.error !== "student-has-signature" && state.error !== "cleanup" ? (
           <p className="notice" role="alert">Could not complete that action. Check the item and try again.</p>
         ) : null}
 
@@ -135,7 +141,7 @@ export default async function AdminPage({
             {(students ?? []).map((student) => (
               <article className="message-row" key={student.id}>
                 <div><b>{student.display_name}</b><small>Position {student.sort_order}</small></div>
-                <DeleteButton action={deleteStudent} id={student.id} confirmation={`Delete ${student.display_name} from the roster? Their signature record will also be removed. Its private stored file may remain.`} />
+                <DeleteButton action={deleteStudent} id={student.id} confirmation={`Delete ${student.display_name} from the roster? Remove their signature first if one is attached.`} />
               </article>
             ))}
           </section>
