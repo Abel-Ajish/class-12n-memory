@@ -76,8 +76,8 @@ export async function POST(request: NextRequest) {
 
   const password = typeof body.password === "string" ? body.password : "";
   const token = typeof body.captchaToken === "string" ? body.captchaToken : "";
-  if (password.length < 8 || password.length > 128) {
-    return NextResponse.json({ error: "Use a password between 8 and 128 characters." }, { status: 400 });
+  if (password.length < 12 || password.length > 128) {
+    return NextResponse.json({ error: "Use a password between 12 and 128 characters." }, { status: 400 });
   }
   if (!token || token.length > 2048) {
     return NextResponse.json({ error: "Complete the security check and try again." }, { status: 400 });
