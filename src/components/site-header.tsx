@@ -28,9 +28,6 @@ export default function SiteHeader() {
           </Link>
         ))}
       </nav>
-      <Link className="admin-link" href="/admin" transitionTypes={["nav-forward"]}>
-        Admin <span aria-hidden="true">↗</span>
-      </Link>
     </header>
   );
 }
