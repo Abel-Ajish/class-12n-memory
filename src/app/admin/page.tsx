@@ -104,7 +104,7 @@ export default async function AdminPage({
 
         <PasskeyManager />
 
-        {state.saved ? <p className="notice" role="status">The selected record was deleted.</p> : null}
+        {state.saved ? <p className="notice" role="status">{state.saved === "deleted" ? "The selected record was deleted." : "Changes saved successfully."}</p> : null}
         {state.cleanup === "attention" ? (
           <p className="notice" role="status">Private media cleanup is pending. The file is queued below for a retry.</p>
         ) : null}
