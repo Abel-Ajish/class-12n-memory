@@ -11,10 +11,11 @@ export default function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [message, setMessage] = useState("");
 
   async function withBusy(action: () => Promise<void>) {
-    if (busy) return;
+    if (busy || redirecting) return;
     setBusy(true);
     setMessage("");
     try {
@@ -27,18 +28,24 @@ export default function LoginForm() {
   }
 
   function checkAdminEmail() {
-    if (email.trim().toLowerCase() !== ADMIN_EMAIL) {
+    if (!ADMIN_EMAIL || email.trim().toLowerCase() !== ADMIN_EMAIL) {
       setMessage("This account is not authorised.");
       return false;
     }
     return true;
   }
 
+  async function openDashboard() {
+    setRedirecting(true);
+    setMessage("Signed in successfully. Opening your dashboard…");
+    router.replace("/admin");
+  }
+
   async function signInPasskey() {
     await withBusy(async () => {
       const { error } = await createClient().auth.signInWithPasskey();
-      if (error) setMessage(`Passkey sign-in failed: ${error.message}`);
-      else { router.push("/admin"); router.refresh(); }
+      if (error) throw new Error(`Passkey sign-in failed: ${error.message}`);
+      await openDashboard();
     });
   }
 
@@ -46,9 +53,12 @@ export default function LoginForm() {
     event.preventDefault();
     if (!checkAdminEmail()) return;
     await withBusy(async () => {
-      const { error } = await createClient().auth.signInWithPassword({ email: ADMIN_EMAIL, password });
-      if (error) setMessage(`Password sign-in failed: ${error.message}`);
-      else { router.push("/admin"); router.refresh(); }
+      const { error } = await createClient().auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) throw new Error(`Password sign-in failed: ${error.message}`);
+      await openDashboard();
     });
   }
 
@@ -63,28 +73,34 @@ export default function LoginForm() {
     });
   }
 
+  const disabled = busy || redirecting;
+
   return (
-    <div className="login-form">
-      <button type="button" onClick={signInPasskey} disabled={busy}>
-        {busy ? "Please wait…" : "Sign in with a passkey"}
+    <div className={`login-form${redirecting ? " is-redirecting" : ""}`}>
+      <button className="passkey-button" type="button" onClick={signInPasskey} disabled={disabled}>
+        {busy || redirecting ? <span className="button-spinner" aria-hidden="true" /> : <span className="button-icon" aria-hidden="true">⌑</span>}
+        {redirecting ? "Opening dashboard…" : busy ? "Waiting for authenticator…" : "Sign in with a passkey"}
+        {!disabled && <span className="button-arrow" aria-hidden="true">↗</span>}
       </button>
-      <p className="eyebrow">Or use the admin password</p>
+      <p className="eyebrow login-divider">Or use the admin password</p>
       <form onSubmit={signInPassword}>
         <label htmlFor="email">Administrator email</label>
         <input id="email" name="email" type="email" value={email} placeholder="you@example.com" spellCheck={false}
-          onChange={(event) => setEmail(event.target.value)} required autoComplete="username webauthn" disabled={busy} />
+          onChange={(event) => setEmail(event.target.value)} required autoComplete="username webauthn" disabled={disabled} />
         <label htmlFor="password">Password</label>
         <input id="password" name="password" type="password" value={password}
           onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"
-          required disabled={busy} />
-        <button type="submit" disabled={busy || !password}>
-          {busy ? "Signing in…" : "Sign in with password"}
+          required disabled={disabled} />
+        <button className="login-submit" type="submit" disabled={disabled || !password || !email.trim()}>
+          {busy || redirecting ? <span className="button-spinner" aria-hidden="true" /> : null}
+          {redirecting ? "Opening dashboard…" : busy ? "Signing in…" : "Continue securely"}
+          {!disabled && <span className="button-arrow" aria-hidden="true">→</span>}
         </button>
       </form>
-      <button className="quiet-button" type="button" onClick={sendRecoveryLink} disabled={busy}>
+      <button className="quiet-button recovery-button" type="button" onClick={sendRecoveryLink} disabled={disabled}>
         Email me a reset link
       </button>
-      {message && <p role="status" aria-live="polite">{message}</p>}
+      {message && <p className={redirecting ? "login-status is-success" : "login-status"} role="status" aria-live="polite">{message}</p>}
     </div>
   );
 }
