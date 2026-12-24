@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
+import {ADMIN_EMAIL} from "@/lib/admin";
 import {randomUUID} from "node:crypto";
 export const runtime="nodejs";
 const OWNER="Abel-Ajish",REPO="class-12n-memory-photos";
@@ -7,7 +8,7 @@ async function github(method:"PUT"|"DELETE",path:string,body:unknown){const toke
 export async function POST(req:NextRequest){
  if(req.headers.get("origin")!==req.nextUrl.origin)return NextResponse.json({error:"Origin rejected"},{status:403});
  const supabase=await createClient(),{data:{user}}=await supabase.auth.getUser();
- if(!user||user.email?.toLowerCase()!=="admin@example.com")return NextResponse.json({error:"Unauthorised"},{status:401});
+ if(!user||!ADMIN_EMAIL||user.email?.toLowerCase()!==ADMIN_EMAIL)return NextResponse.json({error:"Unauthorised"},{status:401});
  const {data:admin}=await supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
  if(!admin)return NextResponse.json({error:"Unauthorised"},{status:403});
  const form=await req.formData(),file=form.get("image"),thumb=form.get("thumbnail"),title=String(form.get("title")??"").slice(0,120),albumId=String(form.get("albumId")??"");

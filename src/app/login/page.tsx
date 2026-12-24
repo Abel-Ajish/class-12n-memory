@@ -1,3 +1,30 @@
 import Link from "next/link";
+import DirectionalTransition from "@/components/directional-transition";
 import LoginForm from "./login-form";
-export default function LoginPage(){return <main><nav className="nav"><Link className="brand" href="/">12<span>â€”</span>N</Link><span className="eyebrow">ADMINISTRATOR ACCESS</span></nav><section className="admin-shell"><span className="eyebrow">PRIVATE AREA Â· ONE ADMINISTRATOR</span><h1>Welcome <em>back.</em></h1><p>Use your registered passkey or administrator password. Email recovery is available if SMTP delivery is configured.</p><LoginForm/><Link className="back" href="/">? Back to public site</Link></section></main>}
+
+export default function LoginPage() {
+  return (
+    <DirectionalTransition>
+      <main id="main-content">
+        <header className="nav">
+          <Link className="brand" href="/" transitionTypes={["nav-back"]} aria-label="12-N — home">
+            12<span aria-hidden="true">—</span>N
+          </Link>
+          <span className="eyebrow">Administrator access</span>
+        </header>
+        <section className="admin-shell" aria-labelledby="page-title">
+          <p className="eyebrow">Admin sign-in</p>
+          <h1 id="page-title">Sign <em>in.</em></h1>
+          <p>
+            Use your passkey if you have one set up. Otherwise, use the admin password
+            below — or have a reset link emailed to you.
+          </p>
+          <LoginForm />
+          <Link className="back" href="/" transitionTypes={["nav-back"]}>
+            <span aria-hidden="true">←</span> Back to public site
+          </Link>
+        </section>
+      </main>
+    </DirectionalTransition>
+  );
+}

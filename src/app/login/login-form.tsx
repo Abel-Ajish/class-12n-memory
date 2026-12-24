@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-
-const ADMIN_EMAIL = "admin@example.com";
+import { ADMIN_EMAIL } from "@/lib/admin";
 const SITE_URL = "https://class-12n-memory.vercel.app";
 
 export default function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState(ADMIN_EMAIL);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ export default function LoginForm() {
     await withBusy(async () => {
       const { error } = await createClient().auth.signInWithPasskey();
       if (error) setMessage(`Passkey sign-in failed: ${error.message}`);
-      else window.location.assign("/admin");
+      else { router.push("/admin"); router.refresh(); }
     });
   }
 
@@ -47,7 +48,7 @@ export default function LoginForm() {
     await withBusy(async () => {
       const { error } = await createClient().auth.signInWithPassword({ email: ADMIN_EMAIL, password });
       if (error) setMessage(`Password sign-in failed: ${error.message}`);
-      else window.location.assign("/admin");
+      else { router.push("/admin"); router.refresh(); }
     });
   }
 
@@ -67,10 +68,10 @@ export default function LoginForm() {
       <button type="button" onClick={signInPasskey} disabled={busy}>
         {busy ? "Please wait…" : "Sign in with a passkey"}
       </button>
-      <p className="eyebrow">OR USE YOUR ADMIN PASSWORD</p>
+      <p className="eyebrow">Or use the admin password</p>
       <form onSubmit={signInPassword}>
         <label htmlFor="email">Administrator email</label>
-        <input id="email" name="email" type="email" value={email}
+        <input id="email" name="email" type="email" value={email} spellCheck={false}
           onChange={(event) => setEmail(event.target.value)} required autoComplete="username" disabled={busy} />
         <label htmlFor="password">Password</label>
         <input id="password" name="password" type="password" value={password}
@@ -81,7 +82,7 @@ export default function LoginForm() {
         </button>
       </form>
       <button className="quiet-button" type="button" onClick={sendRecoveryLink} disabled={busy}>
-        Email me a password reset link
+        Email me a reset link
       </button>
       {message && <p role="status" aria-live="polite">{message}</p>}
     </div>

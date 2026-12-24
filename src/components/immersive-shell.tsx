@@ -1,25 +1,56 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
+/* Theme lives in an external store (localStorage + media query) read via
+   useSyncExternalStore: React hydrates with the server snapshot ("light")
+   and then swaps in the client value without a hydration mismatch. */
+const themeSubscribers = new Set<() => void>();
+
+function subscribeTheme(onStoreChange: () => void) {
+  themeSubscribers.add(onStoreChange);
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", onStoreChange);
+  return () => {
+    themeSubscribers.delete(onStoreChange);
+    media.removeEventListener("change", onStoreChange);
+  };
+}
+
+function getThemeSnapshot(): Theme {
+  const saved = window.localStorage.getItem("12n-theme");
+  if (saved === "dark" || saved === "light") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function getServerThemeSnapshot(): Theme {
+  return "light";
+}
+
+function writeTheme(next: Theme) {
+  window.localStorage.setItem("12n-theme", next);
+  themeSubscribers.forEach((notify) => notify());
+}
+
+const subscribeNoop = () => () => {};
+const getMotionAvailableSnapshot = () =>
+  window.matchMedia("(pointer: coarse)").matches && "DeviceOrientationEvent" in window;
+const getServerMotionAvailableSnapshot = () => false;
+
 export default function ImmersiveShell({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light");
+  const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
+  const motionAvailable = useSyncExternalStore(
+    subscribeNoop,
+    getMotionAvailableSnapshot,
+    getServerMotionAvailableSnapshot,
+  );
   const [motionEnabled, setMotionEnabled] = useState(false);
-  const [motionAvailable, setMotionAvailable] = useState(false);
   const [ripple, setRipple] = useState<{ x: number; y: number; id: number } | null>(null);
   const rippleId = useRef(0);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("12n-theme");
-    const initial: Theme = saved === "dark" || saved === "light"
-      ? saved
-      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    setTheme(initial);
-    document.documentElement.dataset.theme = initial;
-    setMotionAvailable(window.matchMedia("(pointer: coarse)").matches && "DeviceOrientationEvent" in window);
-
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointer = window.matchMedia("(pointer: fine)").matches;
     let frame = 0;
@@ -70,8 +101,9 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("12n-theme", theme);
   }, [theme]);
+
+  const toggleTheme = () => writeTheme(theme === "dark" ? "light" : "dark");
 
   useEffect(() => {
     if (!motionEnabled) return;
@@ -119,7 +151,7 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
     <div className="cursor-spotlight" aria-hidden="true" />
     {ripple && <span key={ripple.id} className="click-ripple" style={{ left: ripple.x, top: ripple.y }} aria-hidden="true" />}
     <div className="immersive-controls" aria-label="Display controls">
-      <button className="display-control theme-control" type="button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
+      <button className="display-control theme-control" type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
         <span aria-hidden="true">{theme === "dark" ? "☼" : "◐"}</span><span>{theme === "dark" ? "LIGHT" : "DARK"}</span>
       </button>
       {motionAvailable && <button className={`display-control motion-control ${motionEnabled ? "is-active" : ""}`} type="button" onClick={motionEnabled ? () => setMotionEnabled(false) : enableMotion} aria-pressed={motionEnabled} title="Use your phone movement to shift the background">

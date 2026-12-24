@@ -1,10 +1,11 @@
 import {NextRequest,NextResponse} from "next/server";
-import {createClient} from "@/lib/supabase/server";
+import {createClient,isSupabaseConfigured} from "@/lib/supabase/server";
 export const runtime="nodejs";
 const OWNER="Abel-Ajish",REPO="class-12n-memory-photos";
 export async function GET(_req:NextRequest,{params}:{params:Promise<{path:string[]}>}){
  const path=(await params).path.join("/");
  if(!/^(photos|signatures)\/[a-zA-Z0-9._-]+$/.test(path))return new NextResponse("Not found",{status:404});
+ if(!isSupabaseConfigured())return new NextResponse("Media unavailable",{status:503});
  const supabase=await createClient();
  const photo=await supabase.from("photos").select("id,album_id").eq("image_path",path).eq("published",true).maybeSingle();
  const thumb=await supabase.from("photos").select("id,album_id").eq("thumbnail_path",path).eq("published",true).maybeSingle();

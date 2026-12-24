@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,12 +27,12 @@ export default function ResetPasswordPage() {
     const { error } = await createClient().auth.updateUser({ password });
     setBusy(false);
     if (error) setMessage(error.message);
-    else window.location.assign("/admin");
+    else { router.push("/admin"); router.refresh(); }
   }
 
   return (
-    <main>
-      <nav className="nav"><a className="brand" href="/">12<span>—</span>N</a><span className="eyebrow">ACCOUNT RECOVERY</span></nav>
+    <main id="main-content">
+      <header className="nav"><Link className="brand" href="/" transitionTypes={["nav-back"]} aria-label="12-N — home">12<span aria-hidden="true">—</span>N</Link><span className="eyebrow">ACCOUNT RECOVERY</span></header>
       <section className="admin-shell">
         <span className="eyebrow">SECURE ADMINISTRATOR ACCESS</span>
         <h1>Choose a <em>password.</em></h1>

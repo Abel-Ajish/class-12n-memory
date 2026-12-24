@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {DOMParser,XMLSerializer,type Node as XmlNode,type Element as XmlElement} from "@xmldom/xmldom";
 import {randomUUID} from "node:crypto";
 import {createClient} from "@/lib/supabase/server";
+import {ADMIN_EMAIL} from "@/lib/admin";
 export const runtime="nodejs";
 const allowedTags=new Set(["svg","g","path","circle","rect","line","polyline","polygon","ellipse"]);
 const allowedAttrs=new Set(["xmlns","viewBox","width","height","d","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-miterlimit","opacity","cx","cy","r","rx","ry","x","y","x1","x2","y1","y2","points","transform"]);
@@ -19,7 +20,7 @@ function cleanSvg(input:string){
 export async function POST(req:NextRequest){
  if(req.headers.get("origin")!==req.nextUrl.origin)return NextResponse.json({error:"Origin rejected"},{status:403});
  const supabase=await createClient(),{data:{user}}=await supabase.auth.getUser();
- if(!user||user.email?.toLowerCase()!=="admin@example.com")return NextResponse.json({error:"Unauthorised"},{status:401});
+ if(!user||!ADMIN_EMAIL||user.email?.toLowerCase()!==ADMIN_EMAIL)return NextResponse.json({error:"Unauthorised"},{status:401});
  const {data:admin}=await supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();if(!admin)return NextResponse.json({error:"Unauthorised"},{status:403});
  const form=await req.formData(),file=form.get("signature"),studentId=String(form.get("studentId")??"");
  if(!(file instanceof File)||file.size>250000||file.type!=="image/svg+xml"||!studentId)return NextResponse.json({error:"Choose an SVG under 250 KB and a student."},{status:400});
