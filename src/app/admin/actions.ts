@@ -16,14 +16,16 @@ export async function signOut(){const supabase=await createClient();await supaba
 const MEDIA_OWNER = "Abel-Ajish";
 const MEDIA_REPO = "class-12n-memory-photos";
 
+type MediaCleanupResult = "deleted" | "already-missing" | "retained" | "failed";
+
 async function deletePrivateMediaIfUnreferenced(
   supabase: Awaited<ReturnType<typeof createClient>>,
   path: string,
-) {
+): Promise<MediaCleanupResult> {
   const token = process.env.GITHUB_MEDIA_TOKEN;
   const isPhoto = /^photos\/[0-9a-f-]{36}(?:-thumb)?\.webp$/i.test(path);
   const isSignature = /^signatures\/[0-9a-f-]{36}-[0-9a-f-]{36}\.svg$/i.test(path);
-  if (!token || (!isPhoto && !isSignature)) return;
+  if (!token || (!isPhoto && !isSignature)) return "retained";
 
   try {
     if (isPhoto) {
@@ -31,14 +33,16 @@ async function deletePrivateMediaIfUnreferenced(
         supabase.from("photos").select("id").eq("image_path", path).limit(1),
         supabase.from("photos").select("id").eq("thumbnail_path", path).limit(1),
       ]);
-      if (image.error || thumbnail.error || image.data?.length || thumbnail.data?.length) return;
+      if (image.error || thumbnail.error) return "failed";
+      if (image.data?.length || thumbnail.data?.length) return "retained";
     } else {
       const { data, error } = await supabase
         .from("signatures")
         .select("id")
         .eq("svg_path", path)
         .limit(1);
-      if (error || data?.length) return;
+      if (error) return "failed";
+      if (data?.length) return "retained";
     }
 
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
@@ -53,22 +57,24 @@ async function deletePrivateMediaIfUnreferenced(
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });
-    if (!existing.ok) return;
+    if (existing.status === 404) return "already-missing";
+    if (!existing.ok) return "failed";
     const file = await existing.json() as { sha?: string };
-    if (!file.sha) return;
+    if (!file.sha) return "failed";
 
-    await fetch(url, {
+    const removed = await fetch(url, {
       method: "DELETE",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ message: "Delete class memory media", sha: file.sha }),
+      body: JSON.stringify({ message: "Remove deleted class memory media", sha: file.sha }),
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });
+    if (removed.status === 404) return "already-missing";
+    return removed.ok ? "deleted" : "failed";
   } catch {
-    // Fail closed: if reference state or private storage is uncertain, preserve the file.
+    return "failed";
   }
 }
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function deleteStudent(formData: FormData) {
@@ -85,7 +91,8 @@ export async function deleteStudent(formData: FormData) {
     .from("students").delete().eq("id", id).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
 
-  if (signature?.svg_path) await deletePrivateMediaIfUnreferenced(supabase, signature.svg_path);
+  // Student deletion cascades the signature row. Do not delete a path captured before
+  // that cascade: a concurrent signature replacement could make it stale.
   revalidatePath("/admin");
   revalidatePath("/signatures");
   redirect("/admin?saved=deleted");
@@ -102,13 +109,13 @@ export async function deleteSignature(formData: FormData) {
   if (lookupError || !signature) redirect("/admin?error=delete");
 
   const { data: deleted, error } = await supabase
-    .from("signatures").delete().eq("id", id).select("id").maybeSingle();
+    .from("signatures").delete().eq("id", id).eq("svg_path", signature.svg_path).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
 
-  await deletePrivateMediaIfUnreferenced(supabase, signature.svg_path);
+  const cleanup = await deletePrivateMediaIfUnreferenced(supabase, signature.svg_path);
   revalidatePath("/admin");
   revalidatePath("/signatures");
-  redirect("/admin?saved=deleted");
+  redirect("/admin?saved=deleted" + (cleanup === "deleted" || cleanup === "already-missing" ? "" : "&cleanup=attention"));
 }
 
 export async function deletePhoto(formData: FormData) {
@@ -125,13 +132,14 @@ export async function deletePhoto(formData: FormData) {
     .from("photos").delete().eq("id", id).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
 
-  await Promise.all([
+  const cleanupResults = await Promise.all([
     deletePrivateMediaIfUnreferenced(supabase, photo.image_path),
     deletePrivateMediaIfUnreferenced(supabase, photo.thumbnail_path),
   ]);
+  const cleanupIncomplete = cleanupResults.some((result) => result !== "deleted" && result !== "already-missing");
   revalidatePath("/admin");
   revalidatePath("/memories");
-  redirect("/admin?saved=deleted");
+  redirect("/admin?saved=deleted" + (cleanupIncomplete ? "&cleanup=attention" : ""));
 }
 
 export async function deleteMessage(formData: FormData) {
@@ -152,7 +160,16 @@ export async function deleteAlbum(formData: FormData) {
   if (!supabase) redirect("/login");
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) redirect("/admin?error=delete");
-  // The schema uses ON DELETE SET NULL, so deleting an album keeps its photos.
+
+  // Never detach photos from an unpublished album: that would remove the album's
+  // publication gate and could make draft photos publicly readable.
+  const { count, error: countError } = await supabase
+    .from("photos")
+    .select("id", { count: "exact", head: true })
+    .eq("album_id", id);
+  if (countError) redirect("/admin?error=delete");
+  if ((count ?? 0) > 0) redirect("/admin?error=album-has-photos");
+
   const { data: deleted, error } = await supabase
     .from("albums").delete().eq("id", id).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
