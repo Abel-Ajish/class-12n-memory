@@ -87,7 +87,8 @@ async function queueAndCleanupPrivateMedia(
 
   const result = await deletePrivateMediaIfUnreferenced(supabase, path);
   if (result === "deleted" || result === "already-missing") {
-    await supabase.from("media_cleanup_queue").delete().eq("path", path);
+    const { error } = await supabase.from("media_cleanup_queue").delete().eq("path", path);
+    if (error) return "failed";
   } else {
     const { data } = await supabase.from("media_cleanup_queue").select("attempts").eq("path", path).maybeSingle();
     await supabase.from("media_cleanup_queue").update({
@@ -163,7 +164,10 @@ export async function deleteSignature(formData: FormData) {
 
   const { data: deleted, error } = await supabase
     .from("signatures").delete().eq("id", id).eq("svg_path", signature.svg_path).select("id").maybeSingle();
-  if (error || !deleted) redirect("/admin?error=delete");
+  if (error || !deleted) {
+    await supabase.from("media_cleanup_queue").delete().eq("path", signature.svg_path);
+    redirect("/admin?error=delete");
+  }
 
   const cleanup = await queueAndCleanupPrivateMedia(supabase, signature.svg_path);
   revalidatePath("/admin");
@@ -189,7 +193,10 @@ export async function deletePhoto(formData: FormData) {
 
   const { data: deleted, error } = await supabase
     .from("photos").delete().eq("id", id).select("id").maybeSingle();
-  if (error || !deleted) redirect("/admin?error=delete");
+  if (error || !deleted) {
+    await supabase.from("media_cleanup_queue").delete().in("path", [photo.image_path, photo.thumbnail_path]);
+    redirect("/admin?error=delete");
+  }
 
   const cleanupResults = await Promise.all([
     queueAndCleanupPrivateMedia(supabase, photo.image_path),
