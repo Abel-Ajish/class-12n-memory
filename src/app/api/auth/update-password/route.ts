@@ -30,11 +30,32 @@ export async function POST(request: NextRequest) {
   }
 
   let body: { password?: unknown; captchaToken?: unknown };
+  const reader = request.body?.getReader();
+  if (!reader) {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
   try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+      }
+      chunks.push(value);
     }
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  } finally {
+    reader.releaseLock();
+  }
+
+  try {
+    const raw = new TextDecoder().decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return NextResponse.json({ error: "Invalid request." }, { status: 400 });
