@@ -1,51 +1,20 @@
-"use client";
+import { redirect } from "next/navigation";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { ADMIN_EMAIL } from "@/lib/admin";
+import ResetPasswordForm from "./reset-password-form";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-
-export default function ResetPasswordPage() {
-  const router = useRouter();
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage("");
-    if (password.length < 8) {
-      setMessage("Use at least 8 characters.");
-      return;
-    }
-    if (password !== confirm) {
-      setMessage("The passwords do not match.");
-      return;
-    }
-    setBusy(true);
-    const { error } = await createClient().auth.updateUser({ password });
-    setBusy(false);
-    if (error) setMessage(error.message);
-    else { router.push("/admin"); router.refresh(); }
-  }
-
-  return (
-    <main id="main-content">
-      <header className="nav"><Link className="brand" href="/" transitionTypes={["nav-back"]} aria-label="12-N — home">12<span aria-hidden="true">—</span>N</Link><span className="eyebrow">ACCOUNT RECOVERY</span></header>
-      <section className="admin-shell">
-        <span className="eyebrow">SECURE ADMINISTRATOR ACCESS</span>
-        <h1>Choose a <em>password.</em></h1>
-        <p>Enter a new password for the administrator account. Use at least 8 characters.</p>
-        <form className="login-form" onSubmit={submit}>
-          <label htmlFor="new-password">New password</label>
-          <input id="new-password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" required disabled={busy} />
-          <label htmlFor="confirm-password">Confirm new password</label>
-          <input id="confirm-password" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required disabled={busy} />
-          <button type="submit" disabled={busy || !password || !confirm}>{busy ? "Saving…" : "Set new password"}</button>
-          {message && <p role="status" aria-live="polite">{message}</p>}
-        </form>
-      </section>
-    </main>
-  );
+export default async function ResetPasswordPage() {
+  // The recovery callback must establish a valid Supabase session first.
+  // Do not expose the password-change form to anonymous visitors or other users.
+  if (!isSupabaseConfigured() || !ADMIN_EMAIL) redirect("/login");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) redirect("/login");
+  const { data: admin } = await supabase
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!admin) redirect("/login");
+  return <ResetPasswordForm />;
 }
