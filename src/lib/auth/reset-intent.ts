@@ -103,3 +103,17 @@ export async function hasValidResetIntent(userId: string, sessionId: string): Pr
     payload.exp <= now + RESET_INTENT_TTL_SECONDS + 30
   );
 }
+
+/**
+ * Supabase marks password-recovery sessions in the verified JWT's amr claim.
+ * A valid recovery-request cookie alone must not let an ordinary sign-in
+ * callback mint a password-reset intent.
+ */
+export function hasPasswordRecoveryMethod(claims: Record<string, unknown> | null): boolean {
+  const methods = claims?.amr;
+  return Array.isArray(methods) && methods.some((entry) =>
+    !!entry &&
+    typeof entry === "object" &&
+    (entry as { method?: unknown }).method === "recovery"
+  );
+}

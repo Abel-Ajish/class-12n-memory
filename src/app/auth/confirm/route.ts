@@ -5,6 +5,7 @@ import {
   RECOVERY_REQUEST_COOKIE,
   RESET_INTENT_COOKIE,
   RESET_INTENT_TTL_SECONDS,
+  hasPasswordRecoveryMethod,
 } from "@/lib/auth/reset-intent";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -51,6 +52,7 @@ export async function GET(request: NextRequest) {
     claimsError ||
     !user ||
     claims?.sub !== user.id ||
+    !hasPasswordRecoveryMethod(claims) ||
     !ADMIN_EMAIL ||
     user.email?.toLowerCase() !== ADMIN_EMAIL ||
     !sessionId
