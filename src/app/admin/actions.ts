@@ -83,10 +83,6 @@ export async function deleteStudent(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) redirect("/admin?error=delete");
 
-  const { data: signature, error: signatureError } = await supabase
-    .from("signatures").select("svg_path").eq("student_id", id).maybeSingle();
-  if (signatureError) redirect("/admin?error=delete");
-
   const { data: deleted, error } = await supabase
     .from("students").delete().eq("id", id).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
