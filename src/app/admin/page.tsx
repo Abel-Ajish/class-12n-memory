@@ -46,7 +46,7 @@ function PublishForm({
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; cleanup?: string }>;
 }) {
   if (!isSupabaseConfigured()) redirect("/login");
   const supabase = await createClient();
@@ -102,8 +102,18 @@ export default async function AdminPage({
 
         <PasskeyManager />
 
-        {state.saved ? <p className="notice" role="status">Changes saved successfully.</p> : null}
-        {state.error ? (
+        {state.saved ? <p className="notice" role="status">The selected record was deleted.</p> : null}
+        {state.cleanup === "attention" ? (
+          <p className="notice" role="status">
+            The record was deleted, but private media cleanup could not be confirmed. A private file may remain in storage; it is no longer linked from the site.
+          </p>
+        ) : null}
+        {state.error === "album-has-photos" ? (
+          <p className="notice" role="alert">
+            This album still contains photos. Delete those photos first, then delete the empty album. This prevents unpublished photos from becoming publicly accessible.
+          </p>
+        ) : null}
+        {state.error && state.error !== "album-has-photos" ? (
           <p className="notice" role="alert">Could not complete that action. Check the item and try again.</p>
         ) : null}
 
@@ -122,7 +132,7 @@ export default async function AdminPage({
             {(students ?? []).map((student) => (
               <article className="message-row" key={student.id}>
                 <div><b>{student.display_name}</b><small>Position {student.sort_order}</small></div>
-                <DeleteButton action={deleteStudent} id={student.id} confirmation={`Delete ${student.display_name} from the roster? Their signature will also be deleted.`} />
+                <DeleteButton action={deleteStudent} id={student.id} confirmation={`Delete ${student.display_name} from the roster? Their signature record will also be removed. Its private stored file may remain.`} />
               </article>
             ))}
           </section>
@@ -142,7 +152,7 @@ export default async function AdminPage({
                 </div>
                 <div className="admin-actions">
                   <PublishForm action={publishSignature} id={s.id} published={s.published} />
-                  <DeleteButton action={deleteSignature} id={s.id} confirmation="Delete this signature permanently?" />
+                  <DeleteButton action={deleteSignature} id={s.id} confirmation="Remove this signature from the class site? Private storage cleanup is best-effort; an old private file may remain." />
                 </div>
               </article>
             ))}
@@ -178,7 +188,7 @@ export default async function AdminPage({
                 </div>
                 <div className="admin-actions">
                   <PublishForm action={publishAlbum} id={a.id} published={a.published} />
-                  <DeleteButton action={deleteAlbum} id={a.id} confirmation={`Delete album “${a.title}”? Photos inside it will be kept and moved out of the album.`} />
+                  <DeleteButton action={deleteAlbum} id={a.id} confirmation={`Delete album “${a.title}”? Albums containing photos cannot be deleted.`} />
                 </div>
               </article>
             ))}
@@ -217,7 +227,7 @@ export default async function AdminPage({
                 </div>
                 <div className="admin-actions">
                   <PublishForm action={publishPhoto} id={ph.id} published={ph.published} />
-                  <DeleteButton action={deletePhoto} id={ph.id} confirmation={`Delete “${ph.title || "Untitled photo"}” and its stored image files permanently?`} />
+                  <DeleteButton action={deletePhoto} id={ph.id} confirmation={`Delete “${ph.title || "Untitled photo"}” from the class site? Private storage cleanup is best-effort; files may remain if cleanup cannot be confirmed.`} />
                 </div>
               </article>
             ))}
