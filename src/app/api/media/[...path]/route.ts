@@ -10,6 +10,17 @@ const MEDIA_PATH = new RegExp(
   "^(?:photos/" + UUID + "(?:-thumb)?\\.webp|signatures/" + UUID + "-" + UUID + "\\.svg)$",
 );
 
+function mediaError(message: string, status: number) {
+  return new NextResponse(message, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+    },
+  });
+}
+
 async function readBoundedResponse(response: Response, maxBytes: number): Promise<Uint8Array | null> {
   const declaredLength = response.headers.get("content-length");
   if (declaredLength !== null) {
@@ -58,10 +69,10 @@ export async function GET(
 ) {
   const path = (await params).path.join("/");
   if (!MEDIA_PATH.test(path)) {
-    return new NextResponse("Not found", { status: 404 });
+    return mediaError("Not found", 404);
   }
   if (!isSupabaseConfigured()) {
-    return new NextResponse("Media unavailable", { status: 503 });
+    return mediaError("Media unavailable", 503);
   }
 
   const supabase = await createClient();
@@ -88,7 +99,7 @@ export async function GET(
 
   // Fail closed on database errors. A missing row is not an error.
   if (photoResult.error || thumbnailResult.error || signatureResult.error) {
-    return new NextResponse("Media unavailable", { status: 503 });
+    return mediaError("Media unavailable", 503);
   }
 
   const photo = photoResult.data;
@@ -109,18 +120,18 @@ export async function GET(
       .eq("published", true)
       .maybeSingle();
     if (error) {
-      return new NextResponse("Media unavailable", { status: 503 });
+      return mediaError("Media unavailable", 503);
     }
     if (album) allowed = true;
   }
 
   if (!allowed) {
-    return new NextResponse("Not found", { status: 404 });
+    return mediaError("Not found", 404);
   }
 
   const token = process.env.GITHUB_MEDIA_TOKEN;
   if (!token) {
-    return new NextResponse("Media unavailable", { status: 503 });
+    return mediaError("Media unavailable", 503);
   }
 
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
@@ -139,18 +150,18 @@ export async function GET(
       },
     );
   } catch {
-    return new NextResponse("Media unavailable", { status: 502 });
+    return mediaError("Media unavailable", 502);
   }
 
   if (!upstream.ok) {
     await upstream.body?.cancel().catch(() => undefined);
-    return new NextResponse("Media unavailable", { status: 502 });
+    return mediaError("Media unavailable", 502);
   }
 
   const isSvg = path.endsWith(".svg");
   const bytes = await readBoundedResponse(upstream, isSvg ? 256 * 1024 : 3 * 1024 * 1024);
   if (!bytes) {
-    return new NextResponse("Media unavailable", { status: 502 });
+    return mediaError("Media unavailable", 502);
   }
 
   return new NextResponse(Buffer.from(bytes), {
