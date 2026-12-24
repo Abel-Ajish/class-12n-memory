@@ -13,7 +13,7 @@ const MEDIA_PATH = new RegExp(
 async function readBoundedResponse(response: Response, maxBytes: number): Promise<Uint8Array | null> {
   const declaredLength = response.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes) {
+    if (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes) {
       await response.body?.cancel().catch(() => undefined);
       return null;
     }
@@ -153,7 +153,7 @@ export async function GET(
     return new NextResponse("Media unavailable", { status: 502 });
   }
 
-  return new NextResponse(bytes, {
+  return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": isSvg ? "image/svg+xml" : "image/webp",
       "Content-Length": String(bytes.byteLength),
