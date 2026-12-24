@@ -131,14 +131,12 @@ export async function deleteStudent(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) redirect("/admin?error=delete");
 
-  const { data: existingSignature, error: signatureError } = await supabase
-    .from("signatures").select("id").eq("student_id", id).maybeSingle();
-  if (signatureError) redirect("/admin?error=delete");
-  if (existingSignature) redirect("/admin?error=student-has-signature");
-
-  const { data: deleted, error } = await supabase
-    .from("students").delete().eq("id", id).select("id").maybeSingle();
-  if (error || !deleted) redirect("/admin?error=delete");
+  const { data: deletionResult, error } = await supabase.rpc("delete_student_if_no_signature", {
+    p_student_id: id,
+  });
+  if (error) redirect("/admin?error=delete");
+  if (deletionResult === "signature_exists") redirect("/admin?error=student-has-signature");
+  if (deletionResult !== "deleted") redirect("/admin?error=delete");
 
   // Student deletion cascades the signature row. Do not delete a path captured before
   // that cascade: a concurrent signature replacement could make it stale.
