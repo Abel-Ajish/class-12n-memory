@@ -594,3 +594,10 @@ html[data-theme="dark"] .hero-stamp { background: rgba(10, 14, 11, .78); }
 @media (prefers-reduced-motion: reduce) {
   .button-spinner { animation: none; border-right-color: currentColor; }
 }
+
+/* ---------- Admin deletion controls ---------- */
+.admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.admin-actions form { margin: 0; }
+.delete-button { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border-soft)); }
+.delete-button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
+.message-row > form { margin: 0; }
