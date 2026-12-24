@@ -227,18 +227,15 @@ export async function deleteAlbum(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) redirect("/admin?error=delete");
 
-  // Never detach photos from an unpublished album: that would remove the album's
-  // publication gate and could make draft photos publicly readable.
-  const { count, error: countError } = await supabase
-    .from("photos")
-    .select("id", { count: "exact", head: true })
-    .eq("album_id", id);
-  if (countError) redirect("/admin?error=delete");
-  if ((count ?? 0) > 0) redirect("/admin?error=album-has-photos");
+  // The database function locks the album row while checking for photos and
+  // deleting it, serializing this operation against concurrent photo uploads.
+  const { data: result, error } = await supabase.rpc("delete_empty_album", {
+    p_album_id: id,
+  });
+  if (error || result === "not_found") redirect("/admin?error=delete");
+  if (result === "has_photos") redirect("/admin?error=album-has-photos");
+  if (result !== "deleted") redirect("/admin?error=delete");
 
-  const { data: deleted, error } = await supabase
-    .from("albums").delete().eq("id", id).select("id").maybeSingle();
-  if (error || !deleted) redirect("/admin?error=delete");
   revalidatePath("/admin");
   revalidatePath("/memories");
   redirect("/admin?saved=deleted");
