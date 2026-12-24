@@ -1,4 +1,3 @@
-import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 
 export { SiteHeader as Header };
@@ -21,9 +20,6 @@ export function SiteFooter() {
     <footer>
       <span translate="no">12—N · The Indian School · 2026–2027</span>
       <span>Kept by the class, for the class.</span>
-      <Link href="/admin" transitionTypes={["nav-forward"]}>
-        Admin <span aria-hidden="true">↗</span>
-      </Link>
     </footer>
   );
 }
