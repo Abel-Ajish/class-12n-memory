@@ -19,8 +19,8 @@ export default function ResetPasswordForm({ nonce }: { nonce?: string }) {
     if (busy) return;
     setMessage("");
 
-    if (password.length < 8 || password.length > 128) {
-      setMessage("Use a password between 8 and 128 characters.");
+    if (password.length < 12 || password.length > 128) {
+      setMessage("Use a password between 12 and 128 characters.");
       return;
     }
     if (password !== confirm) {
@@ -70,7 +70,7 @@ export default function ResetPasswordForm({ nonce }: { nonce?: string }) {
       <section className="admin-shell">
         <span className="eyebrow">SECURE ADMINISTRATOR ACCESS</span>
         <h1>Choose a <em>password.</em></h1>
-        <p>Enter a new password for the administrator account. Use 8–128 characters.</p>
+        <p>Enter a new password for the administrator account. Use 12–128 characters.</p>
         <form className="login-form" onSubmit={submit}>
           <label htmlFor="new-password">New password</label>
           <input
@@ -79,6 +79,7 @@ export default function ResetPasswordForm({ nonce }: { nonce?: string }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="new-password"
+            minLength={12}
             maxLength={128}
             required
             disabled={busy}
