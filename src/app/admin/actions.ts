@@ -131,6 +131,11 @@ export async function deleteStudent(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) redirect("/admin?error=delete");
 
+  const { data: existingSignature, error: signatureError } = await supabase
+    .from("signatures").select("id").eq("student_id", id).maybeSingle();
+  if (signatureError) redirect("/admin?error=delete");
+  if (existingSignature) redirect("/admin?error=student-has-signature");
+
   const { data: deleted, error } = await supabase
     .from("students").delete().eq("id", id).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
@@ -152,6 +157,12 @@ export async function deleteSignature(formData: FormData) {
     .from("signatures").select("svg_path").eq("id", id).maybeSingle();
   if (lookupError || !signature) redirect("/admin?error=delete");
 
+  const { error: queueError } = await supabase.from("media_cleanup_queue").upsert(
+    { path: signature.svg_path },
+    { onConflict: "path" },
+  );
+  if (queueError) redirect("/admin?error=cleanup");
+
   const { data: deleted, error } = await supabase
     .from("signatures").delete().eq("id", id).eq("svg_path", signature.svg_path).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
@@ -171,6 +182,12 @@ export async function deletePhoto(formData: FormData) {
   const { data: photo, error: lookupError } = await supabase
     .from("photos").select("image_path,thumbnail_path").eq("id", id).maybeSingle();
   if (lookupError || !photo) redirect("/admin?error=delete");
+
+  const { error: queueError } = await supabase.from("media_cleanup_queue").upsert(
+    [{ path: photo.image_path }, { path: photo.thumbnail_path }],
+    { onConflict: "path" },
+  );
+  if (queueError) redirect("/admin?error=cleanup");
 
   const { data: deleted, error } = await supabase
     .from("photos").delete().eq("id", id).select("id").maybeSingle();
