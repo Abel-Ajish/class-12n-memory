@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { DM_Mono, DM_Sans, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import ImmersiveShell from "@/components/immersive-shell";
 
-// Self-hosted via next/font: preloaded, display:swap, no CSS @import waterfall,
-// no third-party font requests (see CSP in next.config.ts).
 const sans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
@@ -36,9 +35,13 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Reading request headers opts every route into per-request rendering so
+  // Next.js can attach the fresh Proxy-generated CSP nonce to its scripts.
+  await headers();
+
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="en" className={sans.variable + " " + mono.variable + " " + serif.variable} suppressHydrationWarning>
       <body>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <ImmersiveShell>{children}</ImmersiveShell>

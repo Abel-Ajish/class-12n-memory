@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { createClient } from "@/lib/supabase/server";
 import { ADMIN_EMAIL } from "@/lib/admin";
+import { hasValidResetIntent, RESET_INTENT_COOKIE } from "@/lib/auth/reset-intent";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -25,12 +26,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Content-Type must be application/json." }, { status: 415 });
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const rawContentLength = request.headers.get("content-length");
+  if (rawContentLength !== null) {
+    if (!/^\d+$/.test(rawContentLength)) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    if (Number(rawContentLength) > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+    }
   }
 
-  let body: { password?: unknown; captchaToken?: unknown };
   const reader = request.body?.getReader();
   if (!reader) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
@@ -44,7 +49,7 @@ export async function POST(request: NextRequest) {
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_BODY_BYTES) {
-        await reader.cancel();
+        await reader.cancel().catch(() => undefined);
         return NextResponse.json({ error: "Request is too large." }, { status: 413 });
       }
       chunks.push(value);
@@ -55,8 +60,11 @@ export async function POST(request: NextRequest) {
     reader.releaseLock();
   }
 
+  let body: { password?: unknown; captchaToken?: unknown };
   try {
-    const raw = new TextDecoder().decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
+    const raw = new TextDecoder("utf-8", { fatal: true }).decode(
+      Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))),
+    );
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return NextResponse.json({ error: "Invalid request." }, { status: 400 });
@@ -76,8 +84,14 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
-  if (userError || !user) {
+  const [{ data: { user }, error: userError }, { data: claimsData, error: claimsError }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.auth.getClaims(),
+  ]);
+  const claims = claimsData as unknown as Record<string, unknown> | null;
+  const sessionId = typeof claims?.session_id === "string" ? claims.session_id : "";
+
+  if (userError || claimsError || !user || claims?.sub !== user.id || !sessionId) {
     return NextResponse.json({ error: "Your recovery session is missing or expired. Request a new reset link." }, { status: 401 });
   }
 
@@ -95,8 +109,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "This account is not authorised." }, { status: 403 });
   }
 
+  if (!(await hasValidResetIntent(user.id, sessionId))) {
+    return NextResponse.json({ error: "A valid password-recovery link is required. Request a new reset link." }, { status: 403 });
+  }
+
   const secret = process.env.TURNSTILE_SECRET;
-  if (!secret) {
+  const allowedHostnames = (process.env.TURNSTILE_HOSTNAMES || "")
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!secret || allowedHostnames.length === 0) {
     return NextResponse.json({ error: "Security verification is not configured." }, { status: 503 });
   }
 
@@ -121,11 +144,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Security verification is temporarily unavailable. Please try again." }, { status: 503 });
   }
 
-  const allowedHostnames = (process.env.TURNSTILE_HOSTNAMES || "class-12n-memory.vercel.app")
-    .split(",")
-    .map((host) => host.trim().toLowerCase())
-    .filter(Boolean);
-
   if (
     !verification.success ||
     !verification.hostname ||
@@ -135,10 +153,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Security check failed. Please complete it again." }, { status: 403 });
   }
 
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) {
+  const { error: updateError } = await supabase.auth.updateUser({ password });
+  if (updateError) {
     return NextResponse.json({ error: "The password could not be updated. Request a new reset link and try again." }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  response.cookies.set(RESET_INTENT_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
 }

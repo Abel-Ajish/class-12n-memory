@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createResetIntent, RESET_INTENT_COOKIE, RESET_INTENT_TTL_SECONDS } from "@/lib/auth/reset-intent";
+import { ADMIN_EMAIL } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
@@ -7,11 +11,61 @@ export async function GET(request: NextRequest) {
   const next = url.searchParams.get("next");
   const safeNext = next === "/reset-password" ? "/reset-password" : "/admin";
 
-  if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(safeNext, url.origin));
+  if (!code) {
+    return NextResponse.redirect(new URL("/login?error=verification", url.origin));
   }
 
-  return NextResponse.redirect(new URL("/login?error=verification", url.origin));
+  const supabase = await createClient();
+  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  if (exchangeError) {
+    return NextResponse.redirect(new URL("/login?error=verification", url.origin));
+  }
+
+  if (safeNext !== "/reset-password") {
+    return NextResponse.redirect(new URL("/admin", url.origin));
+  }
+
+  const [{ data: { user }, error: userError }, { data: claimsData, error: claimsError }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.auth.getClaims(),
+  ]);
+  const claims = claimsData as unknown as Record<string, unknown> | null;
+  const sessionId = typeof claims?.session_id === "string" ? claims.session_id : "";
+
+  if (
+    userError ||
+    claimsError ||
+    !user ||
+    !ADMIN_EMAIL ||
+    user.email?.toLowerCase() !== ADMIN_EMAIL ||
+    !sessionId
+  ) {
+    return NextResponse.redirect(new URL("/login?error=recovery-required", url.origin));
+  }
+
+  const { data: admin, error: adminError } = await supabase
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    return NextResponse.redirect(new URL("/login?error=recovery-required", url.origin));
+  }
+
+  const intent = createResetIntent(user.id, sessionId);
+  if (!intent) {
+    return NextResponse.redirect(new URL("/login?error=recovery-unavailable", url.origin));
+  }
+
+  const response = NextResponse.redirect(new URL("/reset-password", url.origin));
+  response.cookies.set(RESET_INTENT_COOKIE, intent, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: RESET_INTENT_TTL_SECONDS,
+  });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }

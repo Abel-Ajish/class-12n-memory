@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import DirectionalTransition from "@/components/directional-transition";
 import LoginForm from "./login-form";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <DirectionalTransition>
       <main id="main-content">
@@ -16,10 +19,10 @@ export default function LoginPage() {
           <p className="eyebrow">Admin sign-in</p>
           <h1 id="page-title">Sign <em>in.</em></h1>
           <p>
-            Use your passkey if you have one set up. Otherwise, use the admin password
-            below — or have a reset link emailed to you.
+            Use your registered passkey for WebAuthn sign-in, or use the administrator
+            password. Turnstile verification protects password sign-in and recovery.
           </p>
-          <LoginForm />
+          <LoginForm nonce={nonce} />
           <Link className="back" href="/" transitionTypes={["nav-back"]}>
             <span aria-hidden="true">←</span> Back to public site
           </Link>

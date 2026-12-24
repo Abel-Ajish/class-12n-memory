@@ -1,17 +1,49 @@
+import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
+const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+
+function createCsp(nonce: string) {
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'nonce-" + nonce + "' 'strict-dynamic' https://challenges.cloudflare.com" + devEval,
+    "connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
+
 export async function proxy(request: NextRequest) {
-  // Some Supabase email templates redirect to the project Site URL instead
-  // of the per-request emailRedirectTo. Route any returned PKCE code through
-  // the server callback so it is exchanged into secure HTTP-only cookies.
+  const nonce = randomBytes(18).toString("base64");
+  const csp = createCsp(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const requestWithSecurityHeaders = new NextRequest(request, { headers: requestHeaders });
+  let response: NextResponse;
+
+  // Route returned Supabase PKCE codes through the server callback so they
+  // are exchanged into secure HTTP-only cookies.
   if (request.nextUrl.searchParams.has("code") && request.nextUrl.pathname !== "/auth/confirm") {
     const callbackUrl = request.nextUrl.clone();
     callbackUrl.pathname = "/auth/confirm";
-    return NextResponse.rewrite(callbackUrl);
+    response = NextResponse.rewrite(callbackUrl, { request: { headers: requestHeaders } });
+  } else {
+    response = await updateSession(requestWithSecurityHeaders);
   }
 
-  return updateSession(request);
+  response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 export const config = {

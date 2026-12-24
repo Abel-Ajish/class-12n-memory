@@ -26,9 +26,11 @@ const SCRIPT_ID = "cloudflare-turnstile-api";
 export default function Turnstile({
   onToken,
   action = "admin_auth",
+  nonce,
 }: {
   onToken: (token: string) => void;
   action?: string;
+  nonce?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callbackRef = useRef(onToken);
@@ -61,6 +63,7 @@ export default function Turnstile({
       const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
       script = existing;
       if (script) {
+        if (nonce && !script.nonce) script.nonce = nonce;
         script.addEventListener("load", render);
         if (script.dataset.loaded === "true") render();
       } else {
@@ -69,8 +72,9 @@ export default function Turnstile({
         script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
         script.async = true;
         script.defer = true;
+        if (nonce) script.nonce = nonce;
         script.addEventListener("load", () => {
-          script!.dataset.loaded = "true";
+          if (script) script.dataset.loaded = "true";
           render();
         });
         script.addEventListener("error", () => callbackRef.current(""));
@@ -83,7 +87,7 @@ export default function Turnstile({
       script?.removeEventListener("load", render);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [action]);
+  }, [action, nonce]);
 
   if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
     return <p role="alert">Security check is not configured. Please contact the site administrator.</p>;

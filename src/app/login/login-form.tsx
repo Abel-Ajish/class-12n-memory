@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import Turnstile from "@/components/turnstile";
-const SITE_URL = "https://class-12n-memory.vercel.app";
 
-export default function LoginForm() {
+export default function LoginForm({ nonce }: { nonce?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -45,33 +44,30 @@ export default function LoginForm() {
   }
 
   async function signInPasskey() {
-    if (!captchaToken) {
-      setMessage("Complete the security check before signing in with a passkey.");
-      return;
-    }
-
     await withBusy(async () => {
-      // Supabase's passkey API does not currently accept a Turnstile token.
-      // Require a completed challenge in this UI before starting WebAuthn.
+      // Supabase verifies the WebAuthn assertion server-side. Its passkey API
+      // does not accept a CAPTCHA token, so Turnstile is not claimed as a
+      // protection for this flow.
       const { error } = await createClient().auth.signInWithPasskey();
-      if (error) throw new Error(`Passkey sign-in failed: ${error.message}`);
+      if (error) throw new Error("Passkey sign-in failed: " + error.message);
       await openDashboard();
     });
-    setCaptchaToken("");
-    setCaptchaKey((key) => key + 1);
   }
 
   async function signInPassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!checkAdminEmail()) return;
-    if (!captchaToken) { setMessage("Complete the security check before signing in."); return; }
+    if (!captchaToken) {
+      setMessage("Complete the security check before signing in.");
+      return;
+    }
     await withBusy(async () => {
       const { error } = await createClient().auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
         options: { captchaToken },
       });
-      if (error) throw new Error(`Password sign-in failed: ${error.message}`);
+      if (error) throw new Error("Password sign-in failed: " + error.message);
       await openDashboard();
     });
     setCaptchaToken("");
@@ -80,12 +76,18 @@ export default function LoginForm() {
 
   async function sendRecoveryLink() {
     if (!checkAdminEmail()) return;
-    if (!captchaToken) { setMessage("Complete the security check before requesting a reset link."); return; }
+    if (!captchaToken) {
+      setMessage("Complete the security check before requesting a reset link.");
+      return;
+    }
     await withBusy(async () => {
-      const redirectTo = `${SITE_URL}/auth/confirm?next=/reset-password`;
-      const { error } = await createClient().auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo, captchaToken });
+      const redirectTo = window.location.origin + "/auth/confirm?next=/reset-password";
+      const { error } = await createClient().auth.resetPasswordForEmail(ADMIN_EMAIL, {
+        redirectTo,
+        captchaToken,
+      });
       setMessage(error
-        ? `Unable to send the password reset email: ${error.message}`
+        ? "Unable to send the password reset email: " + error.message
         : "Password reset email requested. Check your inbox, then follow its link to choose a new password.");
     });
     setCaptchaToken("");
@@ -95,7 +97,7 @@ export default function LoginForm() {
   const disabled = busy || redirecting;
 
   return (
-    <div className={`login-form${redirecting ? " is-redirecting" : ""}`}>
+    <div className={"login-form" + (redirecting ? " is-redirecting" : "")}>
       <button className="passkey-button" type="button" onClick={signInPasskey} disabled={disabled}>
         {busy || redirecting ? <span className="button-spinner" aria-hidden="true" /> : <span className="button-icon" aria-hidden="true">⌑</span>}
         {redirecting ? "Opening dashboard…" : busy ? "Waiting for authenticator…" : "Sign in with a passkey"}
@@ -104,13 +106,30 @@ export default function LoginForm() {
       <p className="eyebrow login-divider">Or use the admin password</p>
       <form onSubmit={signInPassword}>
         <label htmlFor="email">Administrator email</label>
-        <input id="email" name="email" type="email" value={email} placeholder="you@example.com" spellCheck={false}
-          onChange={(event) => setEmail(event.target.value)} required autoComplete="username webauthn" disabled={disabled} />
+        <input
+          id="email"
+          name="email"
+          type="email"
+          value={email}
+          placeholder="you@example.com"
+          spellCheck={false}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+          autoComplete="username webauthn"
+          disabled={disabled}
+        />
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" value={password}
-          onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"
-          required disabled={disabled} />
-        <Turnstile key={captchaKey} action="admin_auth" onToken={setCaptchaToken} />
+        <input
+          id="password"
+          name="password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+          disabled={disabled}
+        />
+        <Turnstile key={captchaKey} action="admin_auth" nonce={nonce} onToken={setCaptchaToken} />
         <button className="login-submit" type="submit" disabled={disabled || !password || !email.trim() || !captchaToken}>
           {busy || redirecting ? <span className="button-spinner" aria-hidden="true" /> : null}
           {redirecting ? "Opening dashboard…" : busy ? "Signing in…" : "Continue securely"}
