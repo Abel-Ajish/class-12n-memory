@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import Turnstile from "@/components/turnstile";
 
 export default function ResetPasswordForm() {
   const router = useRouter();
@@ -11,12 +12,18 @@ export default function ResetPasswordForm() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     if (password.length < 8) {
       setMessage("Use at least 8 characters.");
+      return;
+    }
+    if (!captchaToken) {
+      setMessage("Complete the security check before changing your password.");
       return;
     }
     if (password !== confirm) {
@@ -26,6 +33,8 @@ export default function ResetPasswordForm() {
     setBusy(true);
     const { error } = await createClient().auth.updateUser({ password });
     setBusy(false);
+    setCaptchaToken("");
+    setCaptchaKey((key) => key + 1);
     if (error) setMessage(error.message);
     else { router.push("/admin"); router.refresh(); }
   }
@@ -42,7 +51,8 @@ export default function ResetPasswordForm() {
           <input id="new-password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" required disabled={busy} />
           <label htmlFor="confirm-password">Confirm new password</label>
           <input id="confirm-password" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required disabled={busy} />
-          <button type="submit" disabled={busy || !password || !confirm}>{busy ? "Saving…" : "Set new password"}</button>
+          <Turnstile key={captchaKey} onToken={setCaptchaToken} />
+          <button type="submit" disabled={busy || !password || !confirm || !captchaToken}>{busy ? "Saving…" : "Set new password"}</button>
           {message && <p role="status" aria-live="polite">{message}</p>}
         </form>
       </section>
