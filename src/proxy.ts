@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { type NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
