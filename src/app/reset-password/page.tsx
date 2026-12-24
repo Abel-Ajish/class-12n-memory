@@ -13,7 +13,7 @@ export default async function ResetPasswordPage() {
     supabase.auth.getUser(),
     supabase.auth.getClaims(),
   ]);
-  const claims = claimsData as unknown as Record<string, unknown> | null;
+  const claims = (claimsData as { claims?: unknown } | null)?.claims as Record<string, unknown> | null;
   const sessionId = typeof claims?.session_id === "string" ? claims.session_id : "";
 
   if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL || !sessionId) {

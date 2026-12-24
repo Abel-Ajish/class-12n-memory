@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     supabase.auth.getUser(),
     supabase.auth.getClaims(),
   ]);
-  const claims = claimsData as unknown as Record<string, unknown> | null;
+  const claims = (claimsData as { claims?: unknown } | null)?.claims as Record<string, unknown> | null;
   const sessionId = typeof claims?.session_id === "string" ? claims.session_id : "";
 
   if (userError || claimsError || !user || claims?.sub !== user.id || !sessionId) {
