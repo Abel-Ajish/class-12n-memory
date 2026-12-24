@@ -81,14 +81,22 @@ export default function LoginForm({ nonce }: { nonce?: string }) {
       return;
     }
     await withBusy(async () => {
-      const redirectTo = window.location.origin + "/auth/confirm?next=/reset-password";
-      const { error } = await createClient().auth.resetPasswordForEmail(ADMIN_EMAIL, {
-        redirectTo,
-        captchaToken,
+      const response = await fetch("/api/auth/request-password-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ email: ADMIN_EMAIL, captchaToken }),
       });
-      setMessage(error
-        ? "Unable to send the password reset email: " + error.message
-        : "Password reset email requested. Check your inbox, then follow its link to choose a new password.");
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(typeof result.error === "string" ? result.error : "Unable to send the password reset email.");
+      }
+      setMessage(
+        typeof result.message === "string"
+          ? result.message
+          : "Password reset email requested. Open its link in this same browser.",
+      );
     });
     setCaptchaToken("");
     setCaptchaKey((key) => key + 1);

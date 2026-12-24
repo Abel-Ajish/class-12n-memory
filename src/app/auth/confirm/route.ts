@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createResetIntent, RESET_INTENT_COOKIE, RESET_INTENT_TTL_SECONDS } from "@/lib/auth/reset-intent";
+import {
+  createResetIntent,
+  hasValidRecoveryRequest,
+  RECOVERY_REQUEST_COOKIE,
+  RESET_INTENT_COOKIE,
+  RESET_INTENT_TTL_SECONDS,
+} from "@/lib/auth/reset-intent";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,9 +16,17 @@ export async function GET(request: NextRequest) {
   const code = url.searchParams.get("code");
   const next = url.searchParams.get("next");
   const safeNext = next === "/reset-password" ? "/reset-password" : "/admin";
+  const state = url.searchParams.get("state");
 
   if (!code) {
     return NextResponse.redirect(new URL("/login?error=verification", url.origin));
+  }
+
+  // A reset URL is accepted only when this browser first requested recovery
+  // through our same-origin endpoint. A generic sign-in/confirmation code with
+  // next=/reset-password cannot mint a password-reset intent.
+  if (safeNext === "/reset-password" && (!state || !(await hasValidRecoveryRequest(state)))) {
+    return NextResponse.redirect(new URL("/login?error=recovery-required", url.origin));
   }
 
   const supabase = await createClient();
@@ -65,6 +79,13 @@ export async function GET(request: NextRequest) {
     sameSite: "lax",
     path: "/",
     maxAge: RESET_INTENT_TTL_SECONDS,
+  });
+  response.cookies.set(RECOVERY_REQUEST_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/auth/confirm",
+    maxAge: 0,
   });
   response.headers.set("Cache-Control", "no-store");
   return response;

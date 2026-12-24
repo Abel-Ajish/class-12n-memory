@@ -16,6 +16,6 @@ A read-only public memory site for Class 12-N (2026–2027), with a private sing
 4. Add the required Turnstile and private media credentials.
 5. Run npm install and npm run dev.
 
-The recovery-intent secret must be configured for each deployment environment. Keep it private and do not reuse it in other applications.
+The recovery-intent secret must be configured for each deployment environment. Keep it private and do not reuse it in other applications. Request a recovery email and open its link in the same browser so the short-lived recovery-request cookie can be checked.
 
 Never commit .env.local, recovery-intent secrets, private media tokens, or service-role keys.

@@ -1,14 +1,19 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 export const RESET_INTENT_COOKIE = "class-memory-reset-intent";
+export const RECOVERY_REQUEST_COOKIE = "class-memory-recovery-request";
 export const RESET_INTENT_TTL_SECONDS = 10 * 60;
 
 type ResetIntent = {
   sub: string;
   sessionId: string;
+  exp: number;
+};
+type RecoveryRequest = {
+  nonce: string;
   exp: number;
 };
 
@@ -17,51 +22,83 @@ function getSecret(): string | null {
   return secret && Buffer.byteLength(secret, "utf8") >= 32 ? secret : null;
 }
 
-export function createResetIntent(userId: string, sessionId: string): string | null {
+function signPayload(payload: object): string | null {
   const secret = getSecret();
-  if (!secret || !userId || !sessionId) return null;
-
-  const payload: ResetIntent = {
-    sub: userId,
-    sessionId,
-    exp: Math.floor(Date.now() / 1000) + RESET_INTENT_TTL_SECONDS,
-  };
+  if (!secret) return null;
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = createHmac("sha256", secret).update(encoded).digest("base64url");
   return encoded + "." + signature;
 }
 
-export async function hasValidResetIntent(userId: string, sessionId: string): Promise<boolean> {
+function verifyPayload<T>(raw: string | undefined): T | null {
   const secret = getSecret();
-  if (!secret || !userId || !sessionId) return false;
-
-  const raw = (await cookies()).get(RESET_INTENT_COOKIE)?.value;
-  if (!raw) return false;
+  if (!secret || !raw) return null;
 
   const parts = raw.split(".");
-  if (parts.length !== 2) return false;
-
+  if (parts.length !== 2) return null;
   const [encoded, suppliedSignature] = parts;
+
   let supplied: Buffer;
   try {
     supplied = Buffer.from(suppliedSignature, "base64url");
   } catch {
-    return false;
+    return null;
   }
 
   const expected = createHmac("sha256", secret).update(encoded).digest();
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
 
   try {
-    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as Partial<ResetIntent>;
-    return (
-      payload.sub === userId &&
-      payload.sessionId === sessionId &&
-      typeof payload.exp === "number" &&
-      payload.exp > Math.floor(Date.now() / 1000) &&
-      payload.exp <= Math.floor(Date.now() / 1000) + RESET_INTENT_TTL_SECONDS + 30
-    );
+    return JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as T;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function createRecoveryRequestState(): { nonce: string; cookieValue: string } | null {
+  const nonce = randomBytes(32).toString("hex");
+  const cookieValue = signPayload({
+    nonce,
+    exp: Math.floor(Date.now() / 1000) + RESET_INTENT_TTL_SECONDS,
+  } satisfies RecoveryRequest);
+  if (!cookieValue) return null;
+  return { nonce, cookieValue };
+}
+
+export async function hasValidRecoveryRequest(nonce: string): Promise<boolean> {
+  if (!/^[a-f0-9]{64}$/.test(nonce)) return false;
+  const raw = (await cookies()).get(RECOVERY_REQUEST_COOKIE)?.value;
+  const payload = verifyPayload<RecoveryRequest>(raw);
+  const now = Math.floor(Date.now() / 1000);
+  return !!(
+    payload &&
+    payload.nonce === nonce &&
+    typeof payload.exp === "number" &&
+    payload.exp > now &&
+    payload.exp <= now + RESET_INTENT_TTL_SECONDS + 30
+  );
+}
+
+export function createResetIntent(userId: string, sessionId: string): string | null {
+  if (!userId || !sessionId) return null;
+  return signPayload({
+    sub: userId,
+    sessionId,
+    exp: Math.floor(Date.now() / 1000) + RESET_INTENT_TTL_SECONDS,
+  } satisfies ResetIntent);
+}
+
+export async function hasValidResetIntent(userId: string, sessionId: string): Promise<boolean> {
+  if (!userId || !sessionId) return false;
+  const raw = (await cookies()).get(RESET_INTENT_COOKIE)?.value;
+  const payload = verifyPayload<ResetIntent>(raw);
+  const now = Math.floor(Date.now() / 1000);
+  return !!(
+    payload &&
+    payload.sub === userId &&
+    payload.sessionId === sessionId &&
+    typeof payload.exp === "number" &&
+    payload.exp > now &&
+    payload.exp <= now + RESET_INTENT_TTL_SECONDS + 30
+  );
 }
