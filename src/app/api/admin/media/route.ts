@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
         rollbackIfUnreferenced(supabase, fullPath, fullSha, "Rollback failed photo database insert"),
         rollbackIfUnreferenced(supabase, thumbnailPath, thumbnailSha, "Rollback failed photo database insert"),
       ]);
-      return NextResponse.json({ error: "Database save failed; uploaded media was rolled back where possible." }, { status: 500 });
+      return NextResponse.json({ error: "Database save failed; media was preserved when its reference state was uncertain." }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, id }, { headers: { "Cache-Control": "no-store" } });
