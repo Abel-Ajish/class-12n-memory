@@ -165,7 +165,8 @@ export async function deleteSignature(formData: FormData) {
   const { data: deleted, error } = await supabase
     .from("signatures").delete().eq("id", id).eq("svg_path", signature.svg_path).select("id").maybeSingle();
   if (error || !deleted) {
-    await supabase.from("media_cleanup_queue").delete().eq("path", signature.svg_path);
+    // The database response may be uncertain after a network failure. Keep the
+    // queue entry so a later retry can verify references before removing media.
     redirect("/admin?error=delete");
   }
 
@@ -194,7 +195,8 @@ export async function deletePhoto(formData: FormData) {
   const { data: deleted, error } = await supabase
     .from("photos").delete().eq("id", id).select("id").maybeSingle();
   if (error || !deleted) {
-    await supabase.from("media_cleanup_queue").delete().in("path", [photo.image_path, photo.thumbnail_path]);
+    // The database response may be uncertain after a network failure. Keep both
+    // queue entries; retries re-check references and retain any still in use.
     redirect("/admin?error=delete");
   }
 
