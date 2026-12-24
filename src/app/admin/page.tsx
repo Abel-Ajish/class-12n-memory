@@ -12,10 +12,16 @@ import {
   publishPhoto,
   addStudent,
   publishSignature,
+  deleteStudent,
+  deleteSignature,
+  deletePhoto,
+  deleteMessage,
+  deleteAlbum,
 } from "./actions";
 import PhotoUploader from "./photo-uploader";
 import SignatureUploader from "./signature-uploader";
 import PasskeyManager from "./passkey-manager";
+import DeleteButton from "./delete-button";
 
 function PublishForm({
   action,
@@ -96,9 +102,9 @@ export default async function AdminPage({
 
         <PasskeyManager />
 
-        {state.saved ? <p className="notice" role="status">Saved successfully.</p> : null}
+        {state.saved ? <p className="notice" role="status">Changes saved successfully.</p> : null}
         {state.error ? (
-          <p className="notice" role="alert">Could not save. Check the fields and try again.</p>
+          <p className="notice" role="alert">Could not complete that action. Check the item and try again.</p>
         ) : null}
 
         <div className="admin-grid">
@@ -113,6 +119,12 @@ export default async function AdminPage({
               <button type="submit">Add to roster</button>
             </form>
             <p>{students?.length ?? 0} of 39 students added.</p>
+            {(students ?? []).map((student) => (
+              <article className="message-row" key={student.id}>
+                <div><b>{student.display_name}</b><small>Position {student.sort_order}</small></div>
+                <DeleteButton action={deleteStudent} id={student.id} confirmation={`Delete ${student.display_name} from the roster? Their signature will also be deleted.`} />
+              </article>
+            ))}
           </section>
 
           <section className="admin-panel" aria-labelledby="signatures-title">
@@ -128,7 +140,10 @@ export default async function AdminPage({
                   <b>{(s.students as unknown as { display_name: string })?.display_name}</b>
                   <small>{s.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishSignature} id={s.id} published={s.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishSignature} id={s.id} published={s.published} />
+                  <DeleteButton action={deleteSignature} id={s.id} confirmation="Delete this signature permanently?" />
+                </div>
               </article>
             ))}
           </section>
@@ -161,7 +176,10 @@ export default async function AdminPage({
                   <b>{a.title}</b>
                   <small>{a.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishAlbum} id={a.id} published={a.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishAlbum} id={a.id} published={a.published} />
+                  <DeleteButton action={deleteAlbum} id={a.id} confirmation={`Delete album “${a.title}”? Photos inside it will be kept and moved out of the album.`} />
+                </div>
               </article>
             ))}
           </section>
@@ -184,7 +202,10 @@ export default async function AdminPage({
                   <p>{m.body}</p>
                   <small>{m.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishMessage} id={m.id} published={m.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishMessage} id={m.id} published={m.published} />
+                  <DeleteButton action={deleteMessage} id={m.id} confirmation="Delete this message permanently?" />
+                </div>
               </article>
             ))}
             <h3>Photos</h3>
@@ -194,7 +215,10 @@ export default async function AdminPage({
                   <b>{ph.title || "Untitled photo"}</b>
                   <small>{ph.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishPhoto} id={ph.id} published={ph.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishPhoto} id={ph.id} published={ph.published} />
+                  <DeleteButton action={deletePhoto} id={ph.id} confirmation={`Delete “${ph.title || "Untitled photo"}” and its stored image files permanently?`} />
+                </div>
               </article>
             ))}
           </section>
