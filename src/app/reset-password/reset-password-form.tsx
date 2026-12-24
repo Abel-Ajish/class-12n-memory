@@ -24,10 +24,19 @@ export default function ResetPasswordForm() {
       return;
     }
     setBusy(true);
-    const { error } = await createClient().auth.updateUser({ password });
-    setBusy(false);
-    if (error) setMessage(error.message);
-    else { router.push("/admin"); router.refresh(); }
+    try {
+      const { error } = await createClient().auth.updateUser({ password });
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      router.push("/admin");
+      router.refresh();
+    } catch {
+      setMessage("Unable to update your password. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
