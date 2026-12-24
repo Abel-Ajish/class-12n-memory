@@ -75,6 +75,54 @@ async function deletePrivateMediaIfUnreferenced(
     return "failed";
   }
 }
+
+async function queueAndCleanupPrivateMedia(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  path: string,
+): Promise<MediaCleanupResult> {
+  const { error: queueError } = await supabase
+    .from("media_cleanup_queue")
+    .upsert({ path }, { onConflict: "path" });
+  if (queueError) return "failed";
+
+  const result = await deletePrivateMediaIfUnreferenced(supabase, path);
+  if (result === "deleted" || result === "already-missing") {
+    await supabase.from("media_cleanup_queue").delete().eq("path", path);
+  } else {
+    const { data } = await supabase.from("media_cleanup_queue").select("attempts").eq("path", path).maybeSingle();
+    await supabase.from("media_cleanup_queue").update({
+      attempts: (data?.attempts ?? 0) + 1,
+      last_error: result === "retained" ? "File is still referenced or cleanup is not configured." : "Storage cleanup failed; retry required.",
+      updated_at: new Date().toISOString(),
+    }).eq("path", path);
+  }
+  return result;
+}
+
+export async function retryMediaCleanup(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=cleanup");
+  const { data: item, error } = await supabase
+    .from("media_cleanup_queue").select("path").eq("id", id).maybeSingle();
+  if (error || !item) redirect("/admin?error=cleanup");
+  const result = await deletePrivateMediaIfUnreferenced(supabase, item.path);
+  if (result === "deleted" || result === "already-missing") {
+    const { error: deleteError } = await supabase.from("media_cleanup_queue").delete().eq("id", id);
+    if (deleteError) redirect("/admin?error=cleanup");
+  } else {
+    const { data: current } = await supabase.from("media_cleanup_queue").select("attempts").eq("id", id).maybeSingle();
+    await supabase.from("media_cleanup_queue").update({
+      attempts: (current?.attempts ?? 0) + 1,
+      last_error: result === "retained" ? "File is still referenced or cleanup is not configured." : "Storage cleanup failed; retry required.",
+      updated_at: new Date().toISOString(),
+    }).eq("id", id);
+  }
+  revalidatePath("/admin");
+  redirect("/admin?cleanup=" + (result === "deleted" || result === "already-missing" ? "complete" : "attention"));
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function deleteStudent(formData: FormData) {
@@ -108,7 +156,7 @@ export async function deleteSignature(formData: FormData) {
     .from("signatures").delete().eq("id", id).eq("svg_path", signature.svg_path).select("id").maybeSingle();
   if (error || !deleted) redirect("/admin?error=delete");
 
-  const cleanup = await deletePrivateMediaIfUnreferenced(supabase, signature.svg_path);
+  const cleanup = await queueAndCleanupPrivateMedia(supabase, signature.svg_path);
   revalidatePath("/admin");
   revalidatePath("/signatures");
   redirect("/admin?saved=deleted" + (cleanup === "deleted" || cleanup === "already-missing" ? "" : "&cleanup=attention"));
@@ -129,8 +177,8 @@ export async function deletePhoto(formData: FormData) {
   if (error || !deleted) redirect("/admin?error=delete");
 
   const cleanupResults = await Promise.all([
-    deletePrivateMediaIfUnreferenced(supabase, photo.image_path),
-    deletePrivateMediaIfUnreferenced(supabase, photo.thumbnail_path),
+    queueAndCleanupPrivateMedia(supabase, photo.image_path),
+    queueAndCleanupPrivateMedia(supabase, photo.thumbnail_path),
   ]);
   const cleanupIncomplete = cleanupResults.some((result) => result !== "deleted" && result !== "already-missing");
   revalidatePath("/admin");
