@@ -17,6 +17,7 @@ import {
   deletePhoto,
   deleteMessage,
   deleteAlbum,
+  retryMediaCleanup,
 } from "./actions";
 import PhotoUploader from "./photo-uploader";
 import SignatureUploader from "./signature-uploader";
@@ -75,13 +76,14 @@ export default async function AdminPage({
     );
   }
 
-  const [{ data: messages }, { data: albums }, { data: photos }, { data: students }, { data: signatures }] =
+  const [{ data: messages }, { data: albums }, { data: photos }, { data: students }, { data: signatures }, { data: cleanupQueue }] =
     await Promise.all([
       supabase.from("messages").select("id,author_name,body,published,created_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("albums").select("id,title,description,published").order("created_at", { ascending: false }),
       supabase.from("photos").select("id,title,image_path,published").order("created_at", { ascending: false }).limit(100),
       supabase.from("students").select("id,display_name,sort_order").order("sort_order"),
       supabase.from("signatures").select("id,student_id,published,students(display_name)").order("created_at", { ascending: false }),
+      supabase.from("media_cleanup_queue").select("id,path,attempts,last_error").order("created_at", { ascending: true }).limit(50),
     ]);
   const state = await searchParams;
 
@@ -104,9 +106,10 @@ export default async function AdminPage({
 
         {state.saved ? <p className="notice" role="status">The selected record was deleted.</p> : null}
         {state.cleanup === "attention" ? (
-          <p className="notice" role="status">
-            The record was deleted, but private media cleanup could not be confirmed. A private file may remain in storage; it is no longer linked from the site.
-          </p>
+          <p className="notice" role="status">Private media cleanup is pending. The file is queued below for a retry.</p>
+        ) : null}
+        {state.cleanup === "complete" ? (
+          <p className="notice" role="status">Private media cleanup completed.</p>
         ) : null}
         {state.error === "album-has-photos" ? (
           <p className="notice" role="alert">
@@ -234,6 +237,22 @@ export default async function AdminPage({
           </section>
         </div>
 
+        {(cleanupQueue ?? []).length > 0 ? (
+          <section className="admin-panel" aria-labelledby="cleanup-title">
+            <p className="eyebrow">07 · Storage maintenance</p>
+            <h2 id="cleanup-title">Pending private-file cleanup</h2>
+            <p>Retry removes files from the current private repository version; Git history may still retain earlier copies.</p>
+            {(cleanupQueue ?? []).map((item) => (
+              <article className="message-row" key={item.id}>
+                <div><b>{item.path}</b><small>{item.attempts} attempts · {item.last_error || "Cleanup pending"}</small></div>
+                <form action={retryMediaCleanup}>
+                  <input type="hidden" name="id" value={item.id} />
+                  <button type="submit" className="quiet-button">Retry cleanup</button>
+                </form>
+              </article>
+            ))}
+          </section>
+        ) : null}
         <p className="admin-footnote">
           Public visitors can only read published content. No public upload, comments, likes, or sign-up are enabled.
         </p>
