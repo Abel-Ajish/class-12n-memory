@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import Turnstile from "@/components/turnstile";
 
 export default function ResetPasswordForm() {
