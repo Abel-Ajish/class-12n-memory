@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ADMIN_EMAIL } from "@/lib/admin";
-import Turnstile from "@/components/turnstile";
 const SITE_URL = "https://class-12n-memory.vercel.app";
 
 export default function LoginForm() {
@@ -14,8 +13,6 @@ export default function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [message, setMessage] = useState("");
-  const [captchaToken, setCaptchaToken] = useState("");
-  const [captchaKey, setCaptchaKey] = useState(0);
 
   async function withBusy(action: () => Promise<void>) {
     if (busy || redirecting) return;
@@ -55,32 +52,25 @@ export default function LoginForm() {
   async function signInPassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!checkAdminEmail()) return;
-    if (!captchaToken) { setMessage("Complete the security check before signing in."); return; }
     await withBusy(async () => {
       const { error } = await createClient().auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
-        options: { captchaToken },
       });
       if (error) throw new Error(`Password sign-in failed: ${error.message}`);
       await openDashboard();
     });
-    setCaptchaToken("");
-    setCaptchaKey((key) => key + 1);
   }
 
   async function sendRecoveryLink() {
     if (!checkAdminEmail()) return;
-    if (!captchaToken) { setMessage("Complete the security check before requesting a reset link."); return; }
     await withBusy(async () => {
       const redirectTo = `${SITE_URL}/auth/confirm?next=/reset-password`;
-      const { error } = await createClient().auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo, captchaToken });
+      const { error } = await createClient().auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo });
       setMessage(error
         ? `Unable to send the password reset email: ${error.message}`
         : "Password reset email requested. Check your inbox, then follow its link to choose a new password.");
     });
-    setCaptchaToken("");
-    setCaptchaKey((key) => key + 1);
   }
 
   const disabled = busy || redirecting;
@@ -101,14 +91,13 @@ export default function LoginForm() {
         <input id="password" name="password" type="password" value={password}
           onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"
           required disabled={disabled} />
-        <Turnstile key={captchaKey} onToken={setCaptchaToken} />
-        <button className="login-submit" type="submit" disabled={disabled || !password || !email.trim() || !captchaToken}>
+        <button className="login-submit" type="submit" disabled={disabled || !password || !email.trim()}>
           {busy || redirecting ? <span className="button-spinner" aria-hidden="true" /> : null}
           {redirecting ? "Opening dashboard…" : busy ? "Signing in…" : "Continue securely"}
           {!disabled && <span className="button-arrow" aria-hidden="true">→</span>}
         </button>
       </form>
-      <button className="quiet-button recovery-button" type="button" onClick={sendRecoveryLink} disabled={disabled || !captchaToken}>
+      <button className="quiet-button recovery-button" type="button" onClick={sendRecoveryLink} disabled={disabled}>
         Email me a reset link
       </button>
       {message && <p className={redirecting ? "login-status is-success" : "login-status"} role="status" aria-live="polite">{message}</p>}
