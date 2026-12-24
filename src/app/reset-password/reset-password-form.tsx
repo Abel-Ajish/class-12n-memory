@@ -31,12 +31,23 @@ export default function ResetPasswordForm() {
       return;
     }
     setBusy(true);
-    const { error } = await createClient().auth.updateUser({ password });
-    setBusy(false);
-    setCaptchaToken("");
-    setCaptchaKey((key) => key + 1);
-    if (error) setMessage(error.message);
-    else { router.push("/admin"); router.refresh(); }
+    try {
+      const response = await fetch("/api/auth/update-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password, captchaToken }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update the password.");
+      router.push("/admin");
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update the password.");
+    } finally {
+      setBusy(false);
+      setCaptchaToken("");
+      setCaptchaKey((key) => key + 1);
+    }
   }
 
   return (
