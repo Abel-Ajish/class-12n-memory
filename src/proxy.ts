@@ -4,7 +4,20 @@ import { updateSession } from "@/lib/supabase/proxy";
 
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
+function getSupabaseOrigin() {
+  try {
+    const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!configured) return "";
+    const url = new URL(configured);
+    if (url.protocol !== "https:" || !url.hostname.endsWith(".supabase.co")) return "";
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
 function createCsp(nonce: string) {
+  const supabaseOrigin = getSupabaseOrigin();
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -15,7 +28,7 @@ function createCsp(nonce: string) {
     "font-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self' 'nonce-" + nonce + "' 'strict-dynamic' https://challenges.cloudflare.com" + devEval,
-    "connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com",
+    "connect-src 'self' " + supabaseOrigin + " https://challenges.cloudflare.com",
     "frame-src https://challenges.cloudflare.com",
     "upgrade-insecure-requests",
   ].join("; ");
