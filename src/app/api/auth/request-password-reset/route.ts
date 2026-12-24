@@ -3,7 +3,7 @@ import { ADMIN_EMAIL } from "@/lib/admin";
 import {
   createRecoveryRequestState,
   RECOVERY_REQUEST_COOKIE,
-  RESET_INTENT_TTL_SECONDS,
+  RECOVERY_REQUEST_TTL_SECONDS,
 } from "@/lib/auth/reset-intent";
 import { readBoundedJson } from "@/lib/http/read-bounded-json";
 import { createClient } from "@/lib/supabase/server";
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: RESET_INTENT_TTL_SECONDS,
+    maxAge: RECOVERY_REQUEST_TTL_SECONDS,
   });
   return response;
 }

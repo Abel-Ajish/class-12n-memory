@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 export const RESET_INTENT_COOKIE = "class-memory-reset-intent";
 export const RECOVERY_REQUEST_COOKIE = "class-memory-recovery-request";
 export const RESET_INTENT_TTL_SECONDS = 10 * 60;
+export const RECOVERY_REQUEST_TTL_SECONDS = 60 * 60;
 
 type ResetIntent = {
   sub: string;
@@ -59,7 +60,7 @@ export function createRecoveryRequestState(): { nonce: string; cookieValue: stri
   const nonce = randomBytes(32).toString("hex");
   const cookieValue = signPayload({
     nonce,
-    exp: Math.floor(Date.now() / 1000) + RESET_INTENT_TTL_SECONDS,
+    exp: Math.floor(Date.now() / 1000) + RECOVERY_REQUEST_TTL_SECONDS,
   } satisfies RecoveryRequest);
   if (!cookieValue) return null;
   return { nonce, cookieValue };
@@ -75,7 +76,7 @@ export async function hasValidRecoveryRequest(nonce: string): Promise<boolean> {
     payload.nonce === nonce &&
     typeof payload.exp === "number" &&
     payload.exp > now &&
-    payload.exp <= now + RESET_INTENT_TTL_SECONDS + 30
+    payload.exp <= now + RECOVERY_REQUEST_TTL_SECONDS + 30
   );
 }
 
