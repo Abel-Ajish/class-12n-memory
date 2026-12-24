@@ -35,7 +35,11 @@ export async function POST(request: NextRequest) {
     if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
       return NextResponse.json({ error: "Request is too large." }, { status: 413 });
     }
-    body = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    body = parsed as { password?: unknown; captchaToken?: unknown };
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
