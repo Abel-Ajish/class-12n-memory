@@ -16,7 +16,7 @@ export default async function ResetPasswordPage() {
   const claims = (claimsData as { claims?: unknown } | null)?.claims as Record<string, unknown> | null;
   const sessionId = typeof claims?.session_id === "string" ? claims.session_id : "";
 
-  if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL || !sessionId) {
+  if (!user || claims?.sub !== user.id || user.email?.toLowerCase() !== ADMIN_EMAIL || !sessionId) {
     redirect("/login?error=recovery-required");
   }
 

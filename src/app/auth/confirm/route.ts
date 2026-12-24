@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
     userError ||
     claimsError ||
     !user ||
+    claims?.sub !== user.id ||
     !ADMIN_EMAIL ||
     user.email?.toLowerCase() !== ADMIN_EMAIL ||
     !sessionId
