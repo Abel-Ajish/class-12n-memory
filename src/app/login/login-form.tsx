@@ -101,7 +101,7 @@ export default function LoginForm() {
         <input id="password" name="password" type="password" value={password}
           onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"
           required disabled={disabled} />
-        <Turnstile key={captchaKey} onToken={setCaptchaToken} />
+        <Turnstile key={captchaKey} action="admin_auth" onToken={setCaptchaToken} />
         <button className="login-submit" type="submit" disabled={disabled || !password || !email.trim() || !captchaToken}>
           {busy || redirecting ? <span className="button-spinner" aria-hidden="true" /> : null}
           {redirecting ? "Opening dashboard…" : busy ? "Signing in…" : "Continue securely"}
