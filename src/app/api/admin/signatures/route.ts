@@ -95,27 +95,6 @@ function cleanSvg(input: string) {
   return new XMLSerializer().serializeToString(doc);
 }
 
-async function deletePrivateFile(path: string, sha: string | undefined) {
-  const token = process.env.GITHUB_MEDIA_TOKEN;
-  if (!token || !sha) return;
-  try {
-    await fetch("https://api.github.com/repos/Abel-Ajish/class-12n-memory-photos/contents/" + path, {
-      method: "DELETE",
-      headers: {
-        Authorization: "Bearer " + token,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ message: "Rollback failed signature database insert", sha }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch {
-    // The database never references this file, so a failed cleanup leaves only
-    // an inaccessible orphan in the private media repository.
-  }
-}
 
 async function deleteUnreferencedPrivateFile(
   path: string,
@@ -260,8 +239,10 @@ export async function POST(request: NextRequest) {
     );
 
     if (upsertError) {
-      await deletePrivateFile(path, sha);
-      return NextResponse.json({ error: "Database save failed; uploaded SVG was rolled back where possible." }, { status: 500 });
+      // A lost/timeout response can follow a successful commit. Only delete
+      // when a follow-up query proves that no row references this SVG.
+      await deleteUnreferencedPrivateFile(path, studentId, supabase);
+      return NextResponse.json({ error: "Database save failed; the SVG was preserved whenever its reference state was uncertain." }, { status: 500 });
     }
 
     if (previousSignature?.svg_path && previousSignature.svg_path !== path) {
@@ -270,7 +251,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    await deletePrivateFile(path, sha);
+    // The exception may have happened after Postgres committed the upsert.
+    await deleteUnreferencedPrivateFile(path, studentId, supabase);
     return NextResponse.json({ error: "Signature upload failed. Please retry." }, { status: 502 });
   }
 }
