@@ -12,3 +12,233 @@ export async function addAlbum(formData:FormData){const supabase=await adminClie
 export async function publishAlbum(formData:FormData){const supabase=await adminClient();if(!supabase)redirect("/login");const id=String(formData.get("id")??""),published=String(formData.get("published"))==="true";const {error}=await supabase.from("albums").update({published}).eq("id",id);if(error)redirect("/admin?error=update");revalidatePath("/memories");revalidatePath("/admin");redirect("/admin?saved=updated");}
 export async function publishPhoto(formData:FormData){const supabase=await adminClient();if(!supabase)redirect("/login");const id=String(formData.get("id")??""),published=String(formData.get("published"))==="true";const {error}=await supabase.from("photos").update({published}).eq("id",id);if(error)redirect("/admin?error=update");revalidatePath("/memories");revalidatePath("/admin");redirect("/admin?saved=updated");}
 export async function signOut(){const supabase=await createClient();await supabase.auth.signOut();redirect("/");}
+
+const MEDIA_OWNER = "Abel-Ajish";
+const MEDIA_REPO = "class-12n-memory-photos";
+
+type MediaCleanupResult = "deleted" | "already-missing" | "retained" | "failed";
+
+async function deletePrivateMediaIfUnreferenced(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  path: string,
+): Promise<MediaCleanupResult> {
+  const token = process.env.GITHUB_MEDIA_TOKEN;
+  const isPhoto = /^photos\/[0-9a-f-]{36}(?:-thumb)?\.webp$/i.test(path);
+  const isSignature = /^signatures\/[0-9a-f-]{36}-[0-9a-f-]{36}\.svg$/i.test(path);
+  if (!token || (!isPhoto && !isSignature)) return "retained";
+
+  try {
+    if (isPhoto) {
+      const [image, thumbnail] = await Promise.all([
+        supabase.from("photos").select("id").eq("image_path", path).limit(1),
+        supabase.from("photos").select("id").eq("thumbnail_path", path).limit(1),
+      ]);
+      if (image.error || thumbnail.error) return "failed";
+      if (image.data?.length || thumbnail.data?.length) return "retained";
+    } else {
+      const { data, error } = await supabase
+        .from("signatures")
+        .select("id")
+        .eq("svg_path", path)
+        .limit(1);
+      if (error) return "failed";
+      if (data?.length) return "retained";
+    }
+
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    const url = "https://api.github.com/repos/" + MEDIA_OWNER + "/" + MEDIA_REPO + "/contents/" + encodedPath;
+    const headers = {
+      Authorization: "Bearer " + token,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    const existing = await fetch(url, {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (existing.status === 404) return "already-missing";
+    if (!existing.ok) return "failed";
+    const file = await existing.json() as { sha?: string };
+    if (!file.sha) return "failed";
+
+    const removed = await fetch(url, {
+      method: "DELETE",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Remove deleted class memory media", sha: file.sha }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (removed.status === 404) return "already-missing";
+    return removed.ok ? "deleted" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+async function queueAndCleanupPrivateMedia(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  path: string,
+): Promise<MediaCleanupResult> {
+  const { error: queueError } = await supabase
+    .from("media_cleanup_queue")
+    .upsert({ path }, { onConflict: "path" });
+  if (queueError) return "failed";
+
+  const result = await deletePrivateMediaIfUnreferenced(supabase, path);
+  if (result === "deleted" || result === "already-missing") {
+    const { error } = await supabase.from("media_cleanup_queue").delete().eq("path", path);
+    if (error) return "failed";
+  } else {
+    const { data } = await supabase.from("media_cleanup_queue").select("attempts").eq("path", path).maybeSingle();
+    await supabase.from("media_cleanup_queue").update({
+      attempts: (data?.attempts ?? 0) + 1,
+      last_error: result === "retained" ? "File is still referenced or cleanup is not configured." : "Storage cleanup failed; retry required.",
+      updated_at: new Date().toISOString(),
+    }).eq("path", path);
+  }
+  return result;
+}
+
+export async function retryMediaCleanup(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=cleanup");
+  const { data: item, error } = await supabase
+    .from("media_cleanup_queue").select("path").eq("id", id).maybeSingle();
+  if (error || !item) redirect("/admin?error=cleanup");
+  const result = await deletePrivateMediaIfUnreferenced(supabase, item.path);
+  if (result === "deleted" || result === "already-missing") {
+    const { error: deleteError } = await supabase.from("media_cleanup_queue").delete().eq("id", id);
+    if (deleteError) redirect("/admin?error=cleanup");
+  } else {
+    const { data: current } = await supabase.from("media_cleanup_queue").select("attempts").eq("id", id).maybeSingle();
+    await supabase.from("media_cleanup_queue").update({
+      attempts: (current?.attempts ?? 0) + 1,
+      last_error: result === "retained" ? "File is still referenced or cleanup is not configured." : "Storage cleanup failed; retry required.",
+      updated_at: new Date().toISOString(),
+    }).eq("id", id);
+  }
+  revalidatePath("/admin");
+  redirect("/admin?cleanup=" + (result === "deleted" || result === "already-missing" ? "complete" : "attention"));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function deleteStudent(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=delete");
+
+  const { data: deletionResult, error } = await supabase.rpc("delete_student_if_no_signature", {
+    p_student_id: id,
+  });
+  if (error) redirect("/admin?error=delete");
+  if (deletionResult === "signature_exists") redirect("/admin?error=student-has-signature");
+  if (deletionResult !== "deleted") redirect("/admin?error=delete");
+
+  // Student deletion cascades the signature row. Do not delete a path captured before
+  // that cascade: a concurrent signature replacement could make it stale.
+  revalidatePath("/admin");
+  revalidatePath("/signatures");
+  redirect("/admin?saved=deleted");
+}
+
+export async function deleteSignature(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=delete");
+
+  const { data: signature, error: lookupError } = await supabase
+    .from("signatures").select("svg_path").eq("id", id).maybeSingle();
+  if (lookupError || !signature) redirect("/admin?error=delete");
+
+  const { error: queueError } = await supabase.from("media_cleanup_queue").upsert(
+    { path: signature.svg_path },
+    { onConflict: "path" },
+  );
+  if (queueError) redirect("/admin?error=cleanup");
+
+  const { data: deleted, error } = await supabase
+    .from("signatures").delete().eq("id", id).eq("svg_path", signature.svg_path).select("id").maybeSingle();
+  if (error || !deleted) {
+    // The database response may be uncertain after a network failure. Keep the
+    // queue entry so a later retry can verify references before removing media.
+    redirect("/admin?error=delete");
+  }
+
+  const cleanup = await queueAndCleanupPrivateMedia(supabase, signature.svg_path);
+  revalidatePath("/admin");
+  revalidatePath("/signatures");
+  redirect("/admin?saved=deleted" + (cleanup === "deleted" || cleanup === "already-missing" ? "" : "&cleanup=attention"));
+}
+
+export async function deletePhoto(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=delete");
+
+  const { data: photo, error: lookupError } = await supabase
+    .from("photos").select("image_path,thumbnail_path").eq("id", id).maybeSingle();
+  if (lookupError || !photo) redirect("/admin?error=delete");
+
+  const { error: queueError } = await supabase.from("media_cleanup_queue").upsert(
+    [{ path: photo.image_path }, { path: photo.thumbnail_path }],
+    { onConflict: "path" },
+  );
+  if (queueError) redirect("/admin?error=cleanup");
+
+  const { data: deleted, error } = await supabase
+    .from("photos").delete().eq("id", id).select("id").maybeSingle();
+  if (error || !deleted) {
+    // The database response may be uncertain after a network failure. Keep both
+    // queue entries; retries re-check references and retain any still in use.
+    redirect("/admin?error=delete");
+  }
+
+  const cleanupResults = await Promise.all([
+    queueAndCleanupPrivateMedia(supabase, photo.image_path),
+    queueAndCleanupPrivateMedia(supabase, photo.thumbnail_path),
+  ]);
+  const cleanupIncomplete = cleanupResults.some((result) => result !== "deleted" && result !== "already-missing");
+  revalidatePath("/admin");
+  revalidatePath("/memories");
+  redirect("/admin?saved=deleted" + (cleanupIncomplete ? "&cleanup=attention" : ""));
+}
+
+export async function deleteMessage(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=delete");
+  const { data: deleted, error } = await supabase
+    .from("messages").delete().eq("id", id).select("id").maybeSingle();
+  if (error || !deleted) redirect("/admin?error=delete");
+  revalidatePath("/admin");
+  revalidatePath("/messages");
+  redirect("/admin?saved=deleted");
+}
+
+export async function deleteAlbum(formData: FormData) {
+  const supabase = await adminClient();
+  if (!supabase) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect("/admin?error=delete");
+
+  // The database function locks the album row while checking for photos and
+  // deleting it, serializing this operation against concurrent photo uploads.
+  const { data: result, error } = await supabase.rpc("delete_empty_album", {
+    p_album_id: id,
+  });
+  if (error || result === "not_found") redirect("/admin?error=delete");
+  if (result === "has_photos") redirect("/admin?error=album-has-photos");
+  if (result !== "deleted") redirect("/admin?error=delete");
+
+  revalidatePath("/admin");
+  revalidatePath("/memories");
+  redirect("/admin?saved=deleted");
+}

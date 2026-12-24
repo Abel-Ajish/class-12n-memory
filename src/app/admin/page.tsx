@@ -12,10 +12,17 @@ import {
   publishPhoto,
   addStudent,
   publishSignature,
+  deleteStudent,
+  deleteSignature,
+  deletePhoto,
+  deleteMessage,
+  deleteAlbum,
+  retryMediaCleanup,
 } from "./actions";
 import PhotoUploader from "./photo-uploader";
 import SignatureUploader from "./signature-uploader";
 import PasskeyManager from "./passkey-manager";
+import DeleteButton from "./delete-button";
 
 function PublishForm({
   action,
@@ -40,7 +47,7 @@ function PublishForm({
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; cleanup?: string }>;
 }) {
   if (!isSupabaseConfigured()) redirect("/login");
   const supabase = await createClient();
@@ -69,13 +76,14 @@ export default async function AdminPage({
     );
   }
 
-  const [{ data: messages }, { data: albums }, { data: photos }, { data: students }, { data: signatures }] =
+  const [{ data: messages }, { data: albums }, { data: photos }, { data: students }, { data: signatures }, { data: cleanupQueue }] =
     await Promise.all([
       supabase.from("messages").select("id,author_name,body,published,created_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("albums").select("id,title,description,published").order("created_at", { ascending: false }),
       supabase.from("photos").select("id,title,image_path,published").order("created_at", { ascending: false }).limit(100),
       supabase.from("students").select("id,display_name,sort_order").order("sort_order"),
       supabase.from("signatures").select("id,student_id,published,students(display_name)").order("created_at", { ascending: false }),
+      supabase.from("media_cleanup_queue").select("id,path,attempts,last_error").order("created_at", { ascending: true }).limit(50),
     ]);
   const state = await searchParams;
 
@@ -96,9 +104,26 @@ export default async function AdminPage({
 
         <PasskeyManager />
 
-        {state.saved ? <p className="notice" role="status">Saved successfully.</p> : null}
-        {state.error ? (
-          <p className="notice" role="alert">Could not save. Check the fields and try again.</p>
+        {state.saved ? <p className="notice" role="status">{state.saved === "deleted" ? "The selected record was deleted." : "Changes saved successfully."}</p> : null}
+        {state.cleanup === "attention" ? (
+          <p className="notice" role="status">Private media cleanup is pending. The file is queued below for a retry.</p>
+        ) : null}
+        {state.cleanup === "complete" ? (
+          <p className="notice" role="status">Private media cleanup completed.</p>
+        ) : null}
+        {state.error === "album-has-photos" ? (
+          <p className="notice" role="alert">
+            This album still contains photos. Delete those photos first, then delete the empty album. This prevents unpublished photos from becoming publicly accessible.
+          </p>
+        ) : null}
+        {state.error === "student-has-signature" ? (
+          <p className="notice" role="alert">Delete this student signature first, then remove the student from the roster.</p>
+        ) : null}
+        {state.error === "cleanup" ? (
+          <p className="notice" role="alert">The cleanup queue is unavailable. No content was deleted. Apply the new Supabase migration before trying again.</p>
+        ) : null}
+        {state.error && state.error !== "album-has-photos" && state.error !== "student-has-signature" && state.error !== "cleanup" ? (
+          <p className="notice" role="alert">Could not complete that action. Check the item and try again.</p>
         ) : null}
 
         <div className="admin-grid">
@@ -113,6 +138,12 @@ export default async function AdminPage({
               <button type="submit">Add to roster</button>
             </form>
             <p>{students?.length ?? 0} of 39 students added.</p>
+            {(students ?? []).map((student) => (
+              <article className="message-row" key={student.id}>
+                <div><b>{student.display_name}</b><small>Position {student.sort_order}</small></div>
+                <DeleteButton action={deleteStudent} id={student.id} confirmation={`Delete ${student.display_name} from the roster? Remove their signature first if one is attached.`} />
+              </article>
+            ))}
           </section>
 
           <section className="admin-panel" aria-labelledby="signatures-title">
@@ -128,7 +159,10 @@ export default async function AdminPage({
                   <b>{(s.students as unknown as { display_name: string })?.display_name}</b>
                   <small>{s.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishSignature} id={s.id} published={s.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishSignature} id={s.id} published={s.published} />
+                  <DeleteButton action={deleteSignature} id={s.id} confirmation="Remove this signature from the class site? Private storage cleanup is best-effort; an old private file may remain." />
+                </div>
               </article>
             ))}
           </section>
@@ -161,7 +195,10 @@ export default async function AdminPage({
                   <b>{a.title}</b>
                   <small>{a.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishAlbum} id={a.id} published={a.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishAlbum} id={a.id} published={a.published} />
+                  <DeleteButton action={deleteAlbum} id={a.id} confirmation={`Delete album “${a.title}”? Albums containing photos cannot be deleted.`} />
+                </div>
               </article>
             ))}
           </section>
@@ -184,7 +221,10 @@ export default async function AdminPage({
                   <p>{m.body}</p>
                   <small>{m.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishMessage} id={m.id} published={m.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishMessage} id={m.id} published={m.published} />
+                  <DeleteButton action={deleteMessage} id={m.id} confirmation="Delete this message permanently?" />
+                </div>
               </article>
             ))}
             <h3>Photos</h3>
@@ -194,12 +234,31 @@ export default async function AdminPage({
                   <b>{ph.title || "Untitled photo"}</b>
                   <small>{ph.published ? "Published" : "Draft"}</small>
                 </div>
-                <PublishForm action={publishPhoto} id={ph.id} published={ph.published} />
+                <div className="admin-actions">
+                  <PublishForm action={publishPhoto} id={ph.id} published={ph.published} />
+                  <DeleteButton action={deletePhoto} id={ph.id} confirmation={`Delete “${ph.title || "Untitled photo"}” from the class site? Private storage cleanup is best-effort; files may remain if cleanup cannot be confirmed.`} />
+                </div>
               </article>
             ))}
           </section>
         </div>
 
+        {(cleanupQueue ?? []).length > 0 ? (
+          <section className="admin-panel" aria-labelledby="cleanup-title">
+            <p className="eyebrow">07 · Storage maintenance</p>
+            <h2 id="cleanup-title">Pending private-file cleanup</h2>
+            <p>Retry removes files from the current private repository version; Git history may still retain earlier copies.</p>
+            {(cleanupQueue ?? []).map((item) => (
+              <article className="message-row" key={item.id}>
+                <div><b>{item.path}</b><small>{item.attempts} attempts · {item.last_error || "Cleanup pending"}</small></div>
+                <form action={retryMediaCleanup}>
+                  <input type="hidden" name="id" value={item.id} />
+                  <button type="submit" className="quiet-button">Retry cleanup</button>
+                </form>
+              </article>
+            ))}
+          </section>
+        ) : null}
         <p className="admin-footnote">
           Public visitors can only read published content. No public upload, comments, likes, or sign-up are enabled.
         </p>
