@@ -39,6 +39,33 @@ async function rollback(path: string, sha: string | undefined, message: string) 
   }
 }
 
+async function rollbackIfUnreferenced(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  path: string,
+  sha: string | undefined,
+  message: string,
+) {
+  if (!sha) return;
+  try {
+    const [imageReference, thumbnailReference] = await Promise.all([
+      supabase.from("photos").select("id").eq("image_path", path).limit(1),
+      supabase.from("photos").select("id").eq("thumbnail_path", path).limit(1),
+    ]);
+
+    // On a query error, the database outcome is unknown. Preserve the file.
+    if (
+      imageReference.error ||
+      thumbnailReference.error ||
+      (imageReference.data?.length ?? 0) > 0 ||
+      (thumbnailReference.data?.length ?? 0) > 0
+    ) return;
+
+    await rollback(path, sha, message);
+  } catch {
+    // Fail closed: never delete media unless the database proves it is unused.
+  }
+}
+
 function isWebp(bytes: Uint8Array) {
   return (
     bytes.length > 12 &&
@@ -151,17 +178,18 @@ export async function POST(request: NextRequest) {
 
     if (insertError) {
       await Promise.all([
-        rollback(fullPath, fullSha, "Rollback failed photo database insert"),
-        rollback(thumbnailPath, thumbnailSha, "Rollback failed photo database insert"),
+        rollbackIfUnreferenced(supabase, fullPath, fullSha, "Rollback failed photo database insert"),
+        rollbackIfUnreferenced(supabase, thumbnailPath, thumbnailSha, "Rollback failed photo database insert"),
       ]);
       return NextResponse.json({ error: "Database save failed; uploaded media was rolled back where possible." }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, id }, { headers: { "Cache-Control": "no-store" } });
   } catch {
+    // The database insert may have committed before the request failed.
     await Promise.all([
-      rollback(fullPath, fullSha, "Rollback interrupted photo upload"),
-      rollback(thumbnailPath, thumbnailSha, "Rollback interrupted photo upload"),
+      rollbackIfUnreferenced(supabase, fullPath, fullSha, "Rollback interrupted photo upload"),
+      rollbackIfUnreferenced(supabase, thumbnailPath, thumbnailSha, "Rollback interrupted photo upload"),
     ]);
     return NextResponse.json({ error: "Photo upload failed. Please retry." }, { status: 502 });
   }
