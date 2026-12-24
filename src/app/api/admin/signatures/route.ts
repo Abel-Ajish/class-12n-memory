@@ -117,6 +117,55 @@ async function deletePrivateFile(path: string, sha: string | undefined) {
   }
 }
 
+async function deleteUnreferencedPrivateFile(
+  path: string,
+  studentId: string,
+  supabase: Awaited<ReturnType<typeof createClient>>,
+) {
+  const token = process.env.GITHUB_MEDIA_TOKEN;
+  const match = /^signatures\/([0-9a-f-]{36})-([0-9a-f-]{36})\.svg$/i.exec(path);
+  if (!token || !match || match[1].toLowerCase() !== studentId.toLowerCase()) return;
+
+  try {
+    // Never delete a media object while any database row still references it.
+    const { data: references, error: referenceError } = await supabase
+      .from("signatures")
+      .select("student_id")
+      .eq("svg_path", path)
+      .limit(1);
+    if (referenceError || (references?.length ?? 0) > 0) return;
+
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    const url = "https://api.github.com/repos/Abel-Ajish/class-12n-memory-photos/contents/" + encodedPath;
+    const headers = {
+      Authorization: "Bearer " + token,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    const existing = await fetch(url, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!existing.ok) return;
+
+    const file = await existing.json() as { sha?: string };
+    if (!file.sha) return;
+
+    await fetch(url, {
+      method: "DELETE",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Remove superseded class signature", sha: file.sha }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    // Cleanup is best-effort. A failed delete leaves an unreferenced private
+    // object, never a publicly reachable signature.
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== request.nextUrl.origin) {
     return NextResponse.json({ error: "Origin rejected." }, { status: 403 });
@@ -169,6 +218,15 @@ export async function POST(request: NextRequest) {
   const token = process.env.GITHUB_MEDIA_TOKEN;
   if (!token) return NextResponse.json({ error: "Private media storage is not configured." }, { status: 503 });
 
+  const { data: previousSignature, error: previousSignatureError } = await supabase
+    .from("signatures")
+    .select("svg_path")
+    .eq("student_id", studentId)
+    .maybeSingle();
+  if (previousSignatureError) {
+    return NextResponse.json({ error: "Could not check the existing signature." }, { status: 500 });
+  }
+
   const path = "signatures/" + studentId + "-" + randomUUID() + ".svg";
   let sha: string | undefined;
 
@@ -204,6 +262,10 @@ export async function POST(request: NextRequest) {
     if (upsertError) {
       await deletePrivateFile(path, sha);
       return NextResponse.json({ error: "Database save failed; uploaded SVG was rolled back where possible." }, { status: 500 });
+    }
+
+    if (previousSignature?.svg_path && previousSignature.svg_path !== path) {
+      await deleteUnreferencedPrivateFile(previousSignature.svg_path, studentId, supabase);
     }
 
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
