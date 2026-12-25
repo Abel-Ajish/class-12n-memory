@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { DM_Mono, DM_Sans, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import "./redesign.css";
 import ImmersiveShell from "@/components/immersive-shell";
 
 const sans = DM_Sans({
