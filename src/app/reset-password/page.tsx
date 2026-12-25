@@ -4,6 +4,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import { hasValidResetIntent } from "@/lib/auth/reset-intent";
 import ResetPasswordForm from "./reset-password-form";
+import DirectionalTransition from "@/components/directional-transition";
 
 export default async function ResetPasswordPage() {
   if (!isSupabaseConfigured() || !ADMIN_EMAIL) redirect("/login");
@@ -31,5 +32,5 @@ export default async function ResetPasswordPage() {
   }
 
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  return <ResetPasswordForm nonce={nonce} />;
+  return <DirectionalTransition><ResetPasswordForm nonce={nonce} /></DirectionalTransition>;
 }

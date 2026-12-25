@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DirectionalTransition from "@/components/directional-transition";
 import { redirect } from "next/navigation";
 import { Header } from "../shared";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -66,6 +67,7 @@ export default async function AdminPage({
     .maybeSingle();
   if (!admin) {
     return (
+      <DirectionalTransition>
       <main id="main-content">
         <Header />
         <section className="admin-shell">
@@ -73,6 +75,7 @@ export default async function AdminPage({
           <p>This email has not been added to the administrator allowlist.</p>
         </section>
       </main>
+      </DirectionalTransition>
     );
   }
 
@@ -88,6 +91,7 @@ export default async function AdminPage({
   const state = await searchParams;
 
   return (
+    <DirectionalTransition>
     <main id="main-content">
       <Header />
       <section className="admin-shell admin-dashboard" aria-labelledby="page-title">
@@ -267,5 +271,6 @@ export default async function AdminPage({
         </Link>
       </section>
     </main>
+    </DirectionalTransition>
   );
 }
