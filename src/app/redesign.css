@@ -502,3 +502,10 @@ body { font-family:var(--sans)!important; }
 @keyframes yearbook-fade { from { opacity:0; filter:blur(2px); } to { opacity:1; filter:blur(0); } }
 @keyframes yearbook-slide { from { translate:var(--slide-offset); } to { translate:0; } }
 @media(prefers-reduced-motion:reduce) { ::view-transition-old(*),::view-transition-new(*) { animation:none!important; } }
+
+/* Screenshot audit corrections: keep the cover title inside its column and
+   make the no-photo state intentional rather than an accidental blank tile. */
+.cover-heading { min-width:0; }
+.cover-heading h1 { max-width:100%; font-size:clamp(64px,7.05vw,102px); overflow-wrap:normal; }
+.cover-photo-empty span { display:block; width:100%; padding:clamp(18px,2.6vw,36px); background:var(--ink); color:var(--paper); font-size:clamp(28px,3.1vw,44px); line-height:.92; overflow-wrap:anywhere; }
+@media(max-width:760px) { .cover-heading h1 { font-size:clamp(68px,16vw,104px); } }
