@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 const themeSubscribers = new Set<() => void>();
@@ -23,11 +23,17 @@ function getThemeSnapshot(): Theme {
 function getServerThemeSnapshot(): Theme { return "light"; }
 function writeTheme(next: Theme) {
   window.localStorage.setItem("12n-theme", next);
+  document.documentElement.dataset.theme = next;
   themeSubscribers.forEach((notify) => notify());
 }
 
 export default function ImmersiveShell({ children }: { children: React.ReactNode }) {
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
   const toggleTheme = () => writeTheme(theme === "dark" ? "light" : "dark");
 
   return (
