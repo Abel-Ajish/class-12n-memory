@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ViewTransition } from "react";
 import DirectionalTransition from "@/components/directional-transition";
 import { Header, SiteFooter } from "./shared";
 
@@ -67,8 +66,7 @@ export default function Home() {
           </div>
           <ul className="cards" role="list">
             {CARDS.map((card) => (
-              <ViewTransition key={card.n}>
-                <li>
+                <li key={card.n}>
                   <Link
                     className="feature-card"
                     href={card.href}
@@ -86,7 +84,6 @@ export default function Home() {
                     </span>
                   </Link>
                 </li>
-              </ViewTransition>
             ))}
           </ul>
         </section>
