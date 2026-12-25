@@ -8,10 +8,12 @@
   --surface-alt: #eeeadf;
   --ink: #20241f;
   --ink-soft: #50564e;
-  --muted: #85877d;
+  --muted: #64675f;
   --line: #d8d4c9;
   --line-strong: #b9b5a9;
-  --accent: #e76c52;
+  --accent: #bd4834;
+  --accent-ink: #ff9077;
+  --accent-card: #8c3629;
   --blue: #b9d2dc;
   --blue-ink: #263f4b;
   --gold: #e5d39a;
@@ -32,6 +34,8 @@ html[data-theme="dark"] {
   --line: #39443c;
   --line-strong: #536055;
   --accent: #ff9077;
+  --accent-ink: #bd4834;
+  --accent-card: #ffb09a;
   --blue: #30444a;
   --blue-ink: #e1edf0;
   --gold: #51482f;
@@ -88,7 +92,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .hero-subtitle em { color:var(--ink); font:italic 500 1.1em var(--serif); }
 .hero-actions { display:flex; align-items:center; gap:22px; flex-wrap:wrap; margin-top:38px; }
 .primary-link { display:inline-flex; align-items:center; gap:24px; padding:16px 20px; background:var(--ink); color:var(--paper); font:600 11px var(--mono); letter-spacing:.3px; }
-.primary-link span { color:var(--accent); font-size:17px; }
+.primary-link span { color:var(--accent-ink); font-size:17px; }
 .primary-link:hover { background:var(--accent); color:#fff; }
 .primary-link:hover span { color:#fff; }
 .hero-note { color:var(--muted); font:400 10px var(--mono); }
@@ -127,7 +131,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .archive-card-content { max-width:330px; }
 .archive-card-label { font:500 9px var(--mono); letter-spacing:1.4px; opacity:.7; }
 .archive-card h3 { margin:12px 0 10px; font:700 clamp(34px,4vw,54px)/.95 var(--sans); letter-spacing:-.07em; }
-.archive-card h3 span { color:var(--accent); }
+.archive-card h3 span { color:var(--accent-card); }
 .archive-card p { max-width:280px; margin:0; font:400 13px/1.7 var(--sans); opacity:.82; }
 .archive-card-arrow { position:absolute; right:24px; bottom:24px; font:400 22px var(--sans); }
 .archive-card:hover { outline:2px solid currentColor; outline-offset:-8px; }
