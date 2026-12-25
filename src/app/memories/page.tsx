@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { ViewTransition } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import DirectionalTransition from "@/components/directional-transition";
 import { Header, EmptyState, SiteFooter } from "../shared";
@@ -77,8 +76,7 @@ export default async function MemoriesPage() {
                     {album.description ? <p>{album.description}</p> : null}
                     <div className="photo-grid">
                       {photos.map((photo) => (
-                        <ViewTransition key={photo.id}>
-                          <figure>
+                          <figure key={photo.id}>
                             <Image
                               src={`/api/media/${photo.thumbnail_path}`}
                               alt={photo.alt_text || photo.title || "Class memory photograph"}
@@ -90,7 +88,6 @@ export default async function MemoriesPage() {
                             />
                             {photo.title ? <figcaption>{photo.title}</figcaption> : null}
                           </figure>
-                        </ViewTransition>
                       ))}
                     </div>
                   </section>
