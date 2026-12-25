@@ -82,7 +82,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   column-gap:clamp(36px,7vw,110px); align-items:center; background:var(--paper);
 }
 .home-hero-copy { max-width:690px; position:relative; z-index:2; }
-.home-hero-copy h1 { margin:38px 0 24px; font:750 clamp(76px,10vw,146px)/.83 var(--sans); letter-spacing:-.095em; text-wrap:balance; }
+.home-hero-copy h1 { margin:38px 0 24px; font:750 clamp(66px,8vw,116px)/.86 var(--sans); letter-spacing:-.095em; text-wrap:balance; }
 .hero-period { color:var(--accent); }
 .hero-subtitle { max-width:470px; margin:0; color:var(--ink-soft); font:400 clamp(15px,1.3vw,18px)/1.85 var(--sans); }
 .hero-subtitle em { color:var(--ink); font:italic 500 1.1em var(--serif); }
@@ -103,7 +103,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .art-topline,.art-bottomline { display:flex; justify-content:space-between; gap:14px; position:relative; z-index:2; font:500 8px var(--mono); letter-spacing:1.3px; }
 .art-bottomline { align-items:end; flex-direction:column; }
 .art-bottomline strong { color:#d9dfbf; font-weight:500; }
-.art-monogram { position:relative; z-index:2; margin: auto 0; font:800 clamp(100px,16vw,220px)/.8 var(--sans); letter-spacing:-.12em; white-space:nowrap; }
+.art-monogram { position:relative; z-index:2; margin: auto 0; font:800 clamp(80px,10vw,140px)/.8 var(--sans); letter-spacing:-.12em; white-space:nowrap; }
 .art-monogram span { color:#e98168; font-weight:400; }
 .art-rule { height:1px; background:rgba(246,241,229,.35); position:relative; z-index:2; }
 .art-index { position:absolute; z-index:1; right:20px; bottom:60px; color:rgba(246,241,229,.045); font:800 150px/.8 var(--sans); letter-spacing:-.12em; }
