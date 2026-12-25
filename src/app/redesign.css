@@ -509,3 +509,50 @@ body { font-family:var(--sans)!important; }
 .cover-heading h1 { max-width:100%; font-size:clamp(64px,7.05vw,102px); overflow-wrap:normal; }
 .cover-photo-empty span { display:block; width:100%; padding:clamp(18px,2.6vw,36px); background:var(--ink); color:var(--paper); font-size:clamp(28px,3.1vw,44px); line-height:.92; overflow-wrap:anywhere; }
 @media(max-width:760px) { .cover-heading h1 { font-size:clamp(68px,16vw,104px); } }
+
+/* Restored pointer-follow ambience; this is interactive mouse movement, not
+   scroll/hover/card animation. Touch users and reduced-motion users skip it. */
+.cursor-spotlight {
+  display:block !important; position:fixed; inset:0; z-index:3; pointer-events:none;
+  opacity:0; background:radial-gradient(260px circle at var(--cursor-x,50vw) var(--cursor-y,50vh),rgba(189,72,52,.10),transparent 72%);
+}
+html[data-pointer-active="true"] .cursor-spotlight { opacity:1; }
+@media (pointer:coarse), (prefers-reduced-motion:reduce) {
+  .cursor-spotlight { display:none !important; }
+}
+
+/* Admin is deliberately absent from the public navigation. The /login and
+   /admin routes and their authentication/authorization checks are unchanged. */
+.archive-nav .archive-admin-link { display:none; }
+.archive-nav:has(+ main.admin-shell) .archive-admin-link,
+body:has(.admin-shell) .archive-nav .archive-admin-link { display:inline-flex; }
+
+/* Contrast corrections: readable muted text and accent links on both themes. */
+:root {
+  --muted:#555b53; --ink-soft:#41483f; --accent:#873322;
+  --accent-ink:#fff8f1; --accent-card:#713020;
+  --rose-ink:#392c28; --blue-ink:#263f4b; --gold-ink:#443c27;
+}
+html[data-theme="dark"] {
+  --muted:#c0c7bc; --ink-soft:#d0d5cc; --accent:#ffad96;
+  --accent-ink:#241a17; --accent-card:#ffd0c2;
+  --rose-ink:#fff0e9; --blue-ink:#edf7fa; --gold-ink:#fff4d5;
+}
+.archive-kicker,.masthead-index span,.chapter-count,.cover-meta,.cover-bottom,
+.collage-caption,.yearbook-numbers span,.archive-endnote,.signature-intro-line,
+.letter-sheet header,.letter-sheet footer { color:var(--muted); }
+.chapter-index a,.signature-entry-number,.letter-opening span { color:var(--accent); }
+.archive-masthead h1 em,.cover-heading h1 em,.index-heading h2 em,
+.yearbook-last-note em { color:var(--accent); }
+.archive-card-rose { color:var(--rose-ink); }
+.archive-card-blue { color:var(--blue-ink); }
+.archive-card-gold { color:var(--gold-ink); }
+.archive-card-rose .archive-card-label,.archive-card-blue .archive-card-label,
+.archive-card-gold .archive-card-label { color:inherit; opacity:1; }
+.archive-card-rose h3 span,.archive-card-blue h3 span,.archive-card-gold h3 span { color:inherit; }
+.archive-card-rose p,.archive-card-blue p,.archive-card-gold p { color:inherit; opacity:1; }
+html[data-theme="dark"] .cover-photo-empty span { background:var(--surface); color:var(--ink); }
+html[data-theme="dark"] .cover-cta { background:var(--accent); color:#241a17; }
+.theme-control { z-index:61; min-width:94px; min-height:46px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); box-shadow:0 6px 24px rgba(0,0,0,.18); }
+.theme-control:hover { border-color:var(--accent); }
+@media (prefers-reduced-motion:reduce) { .cursor-spotlight { display:none !important; } }
