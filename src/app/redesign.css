@@ -332,7 +332,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 :root {
   --paper:#f2eee4; --paper-deep:#e4ded0; --surface:#fbf9f3; --surface-alt:#e9e3d7;
   --ink:#201f1c; --ink-soft:#55534d; --muted:#77736a; --line:#d1cabb;
-  --line-strong:#a9a294; --accent:#e34e35; --accent-ink:#fff8ee;
+  --line-strong:#a9a294; --accent:#bd3b2b; --accent-ink:#fff8ee;
   --sans:var(--font-sans),Arial,sans-serif; --serif:var(--font-serif),Georgia,serif;
   --mono:var(--font-mono),monospace; color-scheme:light;
 }
