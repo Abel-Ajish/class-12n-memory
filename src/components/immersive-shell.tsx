@@ -34,11 +34,31 @@ export default function ImmersiveShell({ children }: { children: React.ReactNode
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      root.style.setProperty("--cursor-x", `${event.clientX}px`);
+      root.style.setProperty("--cursor-y", `${event.clientY}px`);
+      root.style.setProperty("--pointer-x", String(event.clientX / Math.max(window.innerWidth, 1)));
+      root.style.setProperty("--pointer-y", String(event.clientY / Math.max(window.innerHeight, 1)));
+      root.dataset.pointerActive = "true";
+    };
+    const handlePointerLeave = () => { delete root.dataset.pointerActive; };
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", handlePointerLeave);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      document.documentElement.removeEventListener("pointerleave", handlePointerLeave);
+    };
+  }, []);
+
   const toggleTheme = () => writeTheme(theme === "dark" ? "light" : "dark");
 
   return (
     <>
       <div className="site-content">{children}</div>
+      <div className="cursor-spotlight" aria-hidden="true" />
       <div className="immersive-controls" aria-label="Display controls">
         <button
           className="display-control theme-control"
