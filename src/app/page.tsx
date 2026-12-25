@@ -1,64 +1,85 @@
+import Image from "next/image";
 import Link from "next/link";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import DirectionalTransition from "@/components/directional-transition";
 import { Header, SiteFooter } from "./shared";
 
-const SECTIONS = [
-  { number: "01", title: "The people", label: "SIGNATURE WALL", href: "/signatures", description: "A small mark from everyone who made this room ours.", tone: "rose", symbol: "✳" },
-  { number: "02", title: "The moments", label: "PHOTO ARCHIVE", href: "/memories", description: "The trips, the ordinary days, and everything in between.", tone: "blue", symbol: "▧" },
-  { number: "03", title: "The words", label: "CLASS MESSAGES", href: "/messages", description: "Things we wanted each other to remember.", tone: "gold", symbol: "“" },
-] as const;
+type Photo = { id: string; title: string | null; thumbnail_path: string; alt_text: string | null };
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  let photos: Photo[] = [];
+  let albumCount = 0;
+  let signatureCount = 0;
+  let messageCount = 0;
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    const [photoResult, albumResult, signatureResult, messageResult] = await Promise.all([
+      supabase.from("photos").select("id,title,thumbnail_path,alt_text").eq("published", true).order("created_at", { ascending: false }).limit(8),
+      supabase.from("albums").select("id", { count: "exact", head: true }).eq("published", true),
+      supabase.from("signatures").select("id", { count: "exact", head: true }).eq("published", true),
+      supabase.from("messages").select("id", { count: "exact", head: true }).eq("published", true),
+    ]);
+    photos = (photoResult.data ?? []) as Photo[];
+    albumCount = albumResult.count ?? 0;
+    signatureCount = signatureResult.count ?? 0;
+    messageCount = messageResult.count ?? 0;
+  }
+
+  const lead = photos[0];
+  const supporting = photos.slice(1, 4);
+
   return (
     <DirectionalTransition>
       <Header />
-      <main id="main-content" className="archive-home">
-        <section className="home-hero" aria-labelledby="hero-title">
-          <div className="home-hero-copy">
-            <p className="archive-kicker"><span className="kicker-dot" /> THE INDIAN SCHOOL <span>/</span> CLASS 12-N <span>/</span> 2026—27</p>
-            <h1 id="hero-title">A year<br />that stays<span className="hero-period">.</span></h1>
-            <p className="hero-subtitle">Not a feed. Not a highlight reel. Just the people, photographs and little things that made this year <em>ours.</em></p>
-            <div className="hero-actions">
-              <Link className="primary-link" href="/memories" transitionTypes={["nav-forward"]}>Explore the archive <span aria-hidden="true">↗</span></Link>
-              <span className="hero-note">A keepsake by 12-N, for 12-N.</span>
-            </div>
+      <main id="main-content" className="yearbook-home">
+        <section className="yearbook-cover" aria-labelledby="cover-title">
+          <div className="cover-meta"><span>THE INDIAN SCHOOL</span><span>CLASS XII · SECTION N</span><span>2026—2027</span></div>
+          <div className="cover-heading">
+            <p className="archive-kicker">A YEAR IN OUR OWN WORDS & PICTURES</p>
+            <h1 id="cover-title">Remember<br /><em>when?</em></h1>
+            <p className="cover-intro">The photographs, names and notes that bring us back to the same classroom.</p>
+            <Link className="cover-cta" href="/memories" transitionTypes={["nav-forward"]}>ENTER THE YEARBOOK <span aria-hidden="true">↗</span></Link>
           </div>
-          <aside className="yearbook-art" aria-label="Class 12-N yearbook, 2026 to 2027">
-            <div className="art-topline"><span>THE YEARBOOK</span><span>VOL. 01 / 2026—27</span></div>
-            <div className="art-monogram">12<span>—</span>N</div>
-            <div className="art-rule" />
-            <div className="art-bottomline"><span>THE INDIAN SCHOOL</span><strong>39 STORIES. ONE CLASS.</strong></div>
-            <span className="art-index" aria-hidden="true">12N</span>
-          </aside>
-          <div className="hero-bottomline"><span>SCROLL TO REMEMBER</span><a href="#the-archive" aria-label="Scroll to the archive">↓</a><span>EST. 2026 · CLASS XII</span></div>
-        </section>
-
-        <section className="archive-intro" aria-label="About this archive">
-          <p className="archive-kicker">A PLACE TO COME BACK TO</p>
-          <p className="intro-statement">One classroom. A hundred ordinary days. A thousand things we’ll remember differently — and a few we’ll never forget.</p>
-          <span className="intro-aside">Collected with care.<br />Shared with our class.</span>
-        </section>
-
-        <section className="archive-sections" id="the-archive" aria-labelledby="archive-title">
-          <div className="section-heading-row">
-            <div><p className="archive-kicker">OPEN THE ARCHIVE</p><h2 id="archive-title">Three ways<br />back <em>there.</em></h2></div>
-            <p className="section-side-note">Every part holds a different piece<br />of the same year.</p>
-          </div>
-          <div className="archive-card-grid">
-            {SECTIONS.map((section) => (
-              <Link className={`archive-card archive-card-${section.tone}`} href={section.href} key={section.number} transitionTypes={["nav-forward"]}>
-                <div className="archive-card-top"><span>{section.number} / 03</span><span aria-hidden="true">{section.symbol}</span></div>
-                <div className="archive-card-content"><span className="archive-card-label">{section.label}</span><h3>{section.title}<span>.</span></h3><p>{section.description}</p></div>
-                <span className="archive-card-arrow" aria-hidden="true">↗</span>
+          <div className="cover-collage" aria-label="A selection of published class photographs">
+            {lead ? (
+              <Link className="cover-photo cover-photo-main" href="/memories" transitionTypes={["nav-forward"]}>
+                <Image src={`/api/media/${lead.thumbnail_path}`} alt={lead.alt_text || lead.title || "A moment from Class 12-N"} width={1200} height={900} priority unoptimized />
+                {lead.title ? <span>{lead.title}</span> : null}
+              </Link>
+            ) : <div className="cover-photo cover-photo-main cover-photo-empty"><span>THE<br />MOMENTS<br />ARE YOURS<br />TO ADD.</span></div>}
+            {supporting.map((photo, index) => (
+              <Link className={`cover-photo cover-photo-small cover-photo-small-${index + 1}`} href="/memories" key={photo.id} transitionTypes={["nav-forward"]}>
+                <Image src={`/api/media/${photo.thumbnail_path}`} alt={photo.alt_text || photo.title || "Class 12-N memory"} width={700} height={700} unoptimized />
               </Link>
             ))}
+            <span className="collage-caption">FIG. 01 — OUR YEAR, TOGETHER</span>
+          </div>
+          <div className="cover-bottom"><span>MADE BY 12-N, FOR 12-N</span><a href="#yearbook-index" aria-label="Explore the yearbook sections">SCROLL TO EXPLORE ↓</a><span>BAHRAIN</span></div>
+        </section>
+
+        <section className="yearbook-index" id="yearbook-index" aria-labelledby="index-title">
+          <div className="index-heading"><p className="archive-kicker">INSIDE THIS YEARBOOK</p><h2 id="index-title">The things<br />we <em>keep.</em></h2><p>Not arranged like a social feed. Kept like the pages of a book we can return to.</p></div>
+          <div className="index-list">
+            <Link href="/memories" className="index-entry index-entry-photo" transitionTypes={["nav-forward"]}><span className="index-number">01</span><span className="index-title">The photographs</span><span className="index-description">Trips, classrooms, celebrations and the in-between.</span><span className="index-arrow">↗</span></Link>
+            <Link href="/signatures" className="index-entry index-entry-signatures" transitionTypes={["nav-forward"]}><span className="index-number">02</span><span className="index-title">The people</span><span className="index-description">Every name, in the handwriting of its owner.</span><span className="index-arrow">↗</span></Link>
+            <Link href="/messages" className="index-entry index-entry-letters" transitionTypes={["nav-forward"]}><span className="index-number">03</span><span className="index-title">The letters</span><span className="index-description">Words we wanted our classmates to keep.</span><span className="index-arrow">↗</span></Link>
           </div>
         </section>
 
-        <section className="closing-note">
-          <span className="archive-kicker">WHENEVER YOU NEED IT</span>
-          <p>Come back whenever you miss <em>this.</em></p>
-          <span className="closing-signature">— Class 12-N · 2026—2027</span>
+        <section className="yearbook-numbers" aria-label="Published archive totals">
+          <div><strong>{photos.length.toString().padStart(2, "0")}</strong><span>FEATURED PHOTOS</span></div>
+          <div><strong>{albumCount.toString().padStart(2, "0")}</strong><span>PHOTO ALBUMS</span></div>
+          <div><strong>{signatureCount.toString().padStart(2, "0")}</strong><span>SIGNATURES</span></div>
+          <div><strong>{messageCount.toString().padStart(2, "0")}</strong><span>CLASS LETTERS</span></div>
+        </section>
+
+        <section className="yearbook-last-note">
+          <p className="archive-kicker">WHEN THE YEAR BECOMES A MEMORY</p>
+          <p>We were here.<br /><em>We were together.</em></p>
+          <span>CLASS 12-N · THE INDIAN SCHOOL · 2026—2027</span>
         </section>
       </main>
       <SiteFooter />
