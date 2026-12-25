@@ -1,4 +1,3 @@
-import { ViewTransition } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import DirectionalTransition from "@/components/directional-transition";
 import { Header, EmptyState, SiteFooter } from "../shared";
@@ -38,12 +37,10 @@ export default async function MessagesPage() {
               </p>
               <div className="public-messages">
               {messages.map((message) => (
-                <ViewTransition key={message.id}>
-                  <article>
+                  <article key={message.id}>
                     <p>“{message.body}”</p>
                     {message.author_name ? <span>— {message.author_name}</span> : null}
                   </article>
-                </ViewTransition>
               ))}
               </div>
             </>
