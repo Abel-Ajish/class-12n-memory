@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { ViewTransition } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import DirectionalTransition from "@/components/directional-transition";
 import { Header, EmptyState, SiteFooter } from "../shared";
@@ -37,8 +36,7 @@ export default async function SignaturesPage() {
                 {signatures.map((signature) => {
                   const name = signature.students?.display_name ?? "A classmate";
                   return (
-                    <ViewTransition key={signature.id}>
-                      <article className="signature-card">
+                      <article className="signature-card" key={signature.id}>
                         <Image
                           src={`/api/media/${signature.svg_path}`}
                           alt={`Signature of ${name}`}
@@ -49,7 +47,6 @@ export default async function SignaturesPage() {
                         />
                         <span>{name}</span>
                       </article>
-                    </ViewTransition>
                   );
                 })}
               </div>
